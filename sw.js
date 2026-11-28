@@ -3,7 +3,7 @@
 // they are saved on the phone by the app itself when opened (see store.js).
 //
 // After changing any file listed below, raise VERSION so phones fetch the new copy.
-const VERSION = "haiku-v7";
+const VERSION = "haiku-v8";
 const FILES = [
   "./",
   "./index.html",
@@ -18,6 +18,7 @@ const FILES = [
   "./icons/home-192.png",
   "./icons/home-512.png",
   "./icons/home-maskable-512.png",
+  "./icons/beta-qr.svg",
   "./fonts/barlow-latin-400-normal.woff2",
   "./fonts/barlow-latin-500-normal.woff2",
   "./fonts/barlow-latin-600-normal.woff2",

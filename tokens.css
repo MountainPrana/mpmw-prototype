@@ -113,3 +113,33 @@
     --shadow-float: 0 1px 2px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.35);
   }
 }
+
+/* Printed pages (the beta flyer) always use Day colors, whatever the phone or computer's
+   theme. Same values as the Day tokens above. */
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #F2EFE8;
+    --surface-raised: #FBF9F4;
+    --surface-tint: #E5E7F0;
+    --surface-brand: #A2A8C3;
+    --ink: #1E2130;
+    --ink-muted: #6B6660;
+    --line: #D9D4CA;
+    --line-strong: #7F7A72;
+    --primary: #45476E;
+    --primary-pressed: #2E2F52;
+    --on-primary: #F2EFE8;
+    --yours: #B8461B;
+    --on-yours: #FFFFFF;
+    --yours-soft: #FAEDE6;
+    --success: #2F6B4F;
+    --success-soft: #E1ECE5;
+    --warning: #87600F;
+    --warning-soft: #F5E9CC;
+    --danger: #9E2F28;
+    --danger-soft: #F6E0DC;
+    --focus-ring: #45476E;
+  }
+}
+

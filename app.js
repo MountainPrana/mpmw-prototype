@@ -1,9 +1,11 @@
-// Haiku web beta: the whole app (Welcome, My maps, the map screen and the user's own
-// waypoints). Plain JavaScript with no build step: edit this file and reload.
+// Haiku web beta: the whole app (Welcome, My maps, the map screen, the user's own
+// waypoints, About Haiku and the User's Manual). Plain JavaScript with no build step: edit
+// this file and reload.
 //
 // How it fits together:
-//   - Screens are the three <section class="view"> blocks in index.html. The address after
-//     # says which one shows: #welcome, #maps, or #map/<map id>.
+//   - Screens are the <section class="view"> blocks in index.html. The address after # says
+//     which one shows: #welcome, #maps, #map/<map id>, #about, #share (About with the QR
+//     code, for showing someone in person) or #manual.
 //   - Maps are PMTiles files. Opening one keeps a copy on the phone (store.js), so it opens
 //     again with no signal. The page itself is kept by the service worker (sw.js).
 //   - The user's waypoints are stored by coordinates, so each one shows on every map that
@@ -12,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.3.3";
+const APP_VERSION = "0.4.0";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -90,6 +92,8 @@ const ICONS = {
   warning: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg>',
   noLocation: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M4 4l16 16"/></svg>',
   store: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  mark: '<svg width="24" height="24" viewBox="-1 -3 30 30" fill="currentColor" aria-hidden="true"><use href="#mark"/></svg>',
+  book: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></svg>',
   searching: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>'
 };
 
@@ -145,20 +149,39 @@ function route() {
     if (rec) return openMap(rec);
     return go("#maps", true);
   }
-  if (hash === "#welcome" || hash === "#about") {
-    // The Welcome screen doubles as About Haiku (opened from the menu).
-    const about = hash === "#about";
-    for (const el of document.querySelectorAll("[data-about]")) el.hidden = !about;
-    for (const el of document.querySelectorAll("[data-first-open]")) el.hidden = about;
-    $("#about-version").textContent = `Haiku beta ${APP_VERSION}`;
-    backIsHistory = about && from === "#maps";
+  if (hash === "#welcome") {
+    // Welcome shows by itself on first open; opened again from the Haiku menu, it has a
+    // way back to My maps instead of the first-open buttons.
+    const again = Settings.get("welcomed") === "1";
+    for (const el of document.querySelectorAll("[data-revisit]")) el.hidden = !again;
+    for (const el of document.querySelectorAll("[data-first-open]")) el.hidden = again;
+    backIsHistory = again && from === "#maps";
     return showView("welcome");
+  }
+  if (hash === "#about" || hash === "#share") {
+    // About Haiku. #share is the same page with the QR code on top, for showing someone in
+    // person; it replaces Welcome in the history (the hidden tap), so back still goes one step.
+    $("#view-about").classList.toggle("is-share", hash === "#share");
+    $("#about-version").textContent = `Haiku beta ${APP_VERSION}`;
+    if (!(hash === "#share" && from === "#welcome")) backIsHistory = from === "#maps";
+    return showPage("about");
+  }
+  if (hash === "#manual") {
+    $("#manual-version").textContent = `Beta ${APP_VERSION} · by MountainPrana Map Works`;
+    backIsHistory = from === "#maps";
+    return showPage("manual");
   }
   if (hash === "#maps") { renderMaps(); return showView("maps"); }
   return go(Settings.get("welcomed") ? "#maps" : "#welcome", true);
 }
 
 window.addEventListener("hashchange", route);
+
+// About and the manual always open at the top.
+function showPage(name) {
+  showView(name);
+  $(`#view-${name} .page-scroll`).scrollTop = 0;
+}
 
 function backToMaps() {
   if (backIsHistory) { backIsHistory = false; history.back(); }
@@ -1295,9 +1318,14 @@ async function removeCurrentMap() {
 // ---------------------------------------------------------------- Haiku menu (My maps)
 
 function openAppMenu() {
-  const items = [`<button type="button" class="menu-item" data-action="about">
-      ${ICONS.info}<span class="menu-item-text"><b>About Haiku</b><span>What it is, version and credits</span></span>${ICONS.chevron}
-    </button>`];
+  const item = (action, icon, title, sub) => `<button type="button" class="menu-item" data-action="${action}">
+      ${icon}<span class="menu-item-text"><b>${title}</b><span>${sub}</span></span>${ICONS.chevron}
+    </button>`;
+  const items = [
+    item("welcome", ICONS.mark, "Welcome", "The first screen: what Haiku is"),
+    item("about", ICONS.info, "About Haiku", "The trail names, what's in the beta, version"),
+    item("manual", ICONS.book, "User's Manual", "How to use Haiku · works with no signal")
+  ];
   if (MAP_STORE_URL) {
     items.push(`<a class="menu-item" href="${esc(MAP_STORE_URL)}" target="_blank" rel="noopener">
       ${ICONS.store}<span class="menu-item-text"><b>Map Store</b><span>MountainPrana maps · needs a signal</span></span>${ICONS.external}
@@ -1330,8 +1358,11 @@ const actions = {
   "back": backToMaps,
   "app-menu": openAppMenu,
   "close-app-menu": closeAppMenu,
+  "welcome": () => { closeAppMenu(); go("#welcome"); },
   "about": () => { closeAppMenu(); go("#about"); },
-  "about-back": backToMaps,
+  "manual": () => { closeAppMenu(); go("#manual"); },
+  "page-back": backToMaps,
+  "manual-jump": (el) => $("#" + el.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" }),
   "north-up": () => {
     if (state.compass) setCompass(false, "north arrow");
     map.easeTo({ bearing: 0, duration: 400 });
@@ -1483,6 +1514,29 @@ $("#about-version").addEventListener("click", () => {
   const now = Date.now();
   versionTaps = versionTaps.filter((t) => now - t < 2000).concat(now);
   if (versionTaps.length >= 5) { versionTaps = []; setTestMode(!testMode()); }
+});
+
+// ---------------------------------------------------------------- the hidden way to the beta flyer (item 31)
+//
+// On Welcome, tapping the big letters U, K, I, A, H (bottom to top) within 4 seconds opens
+// About Haiku with the QR code (#share), so Tim can show it to someone in person and they
+// scan it. Nothing shows while tapping, and a wrong letter starts over. (The code is public
+// on GitHub, so this hides the page from casual tapping, not from a determined reader.)
+
+const SHARE_CODE = "UKIAH";
+const SHARE_CODE_MS = 4000;
+let shareTaps = "";
+let shareTapsAt = 0;
+
+$(".acrostic").addEventListener("pointerdown", (e) => {
+  const letter = e.target.closest("[data-letter]");
+  if (!letter) return;
+  const now = Date.now();
+  if (now - shareTapsAt > SHARE_CODE_MS) shareTaps = "";
+  shareTaps += letter.dataset.letter;
+  if (!SHARE_CODE.startsWith(shareTaps)) shareTaps = letter.dataset.letter === SHARE_CODE[0] ? SHARE_CODE[0] : "";
+  if (shareTaps.length === 1) shareTapsAt = now;      // the 4 seconds count from the first U
+  if (shareTaps === SHARE_CODE) { shareTaps = ""; go("#share", true); }
 });
 
 // ---------------------------------------------------------------- start

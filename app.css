@@ -109,6 +109,8 @@ a { color: var(--primary); }
 .welcome-hero { position: relative; --big: clamp(46px, 9vh, 76px); }
 .acrostic {
   margin: 0; display: flex; flex-direction: column; font-family: var(--font-condensed); color: var(--ink);
+  /* The letters take the hidden tap sequence (app.js): no zoom, selection or highlight on quick taps */
+  touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .acrostic span { display: flex; align-items: baseline; height: calc(var(--big) * 0.84); }
 .acrostic b { width: calc(var(--big) * 0.71); font-size: var(--big); line-height: calc(var(--big) * 0.84); font-weight: 700; }
@@ -426,6 +428,109 @@ a { color: var(--primary); }
 .info-list dt { color: var(--ink-muted); }
 .info-list dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
+/* ---------- Pages: About Haiku (and the beta flyer) and the User's Manual ---------- */
+.page { background: var(--surface); }
+.page-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.page-header { position: relative; overflow: hidden; background: var(--surface-brand); color: var(--ink); }
+.page-contours { right: -62px; top: calc(var(--safe-top) + 64px); width: 250px; height: 219px; stroke-width: 0.9; opacity: 0.5; }
+.page-header-inner {
+  position: relative; max-width: 560px; margin: 0 auto;
+  padding: calc(var(--safe-top) + 8px) 20px 26px; display: flex; flex-direction: column; gap: 12px;
+}
+.page-back { align-self: flex-start; margin-left: -14px; padding: 0 12px 0 6px; gap: 2px; font-size: 17px; }
+.page-back:active { opacity: 0.6; }
+.page-brand { display: flex; flex-direction: column; gap: 3px; }
+.page-brand .stamp { font-size: 12px; }
+.page-title { font-size: 40px; line-height: 1; margin-top: 2px; }
+.page-lead { margin: 0; font-size: 17px; line-height: 1.45; max-width: 30em; }
+/* The sticker sits beside the back button, clear of the title on small phones */
+.page-sticker { top: calc(var(--safe-top) + 8px); right: 18px; width: 78px; height: 78px; font-size: 12px; line-height: 13px; }
+.page-body {
+  max-width: 560px; margin: 0 auto; padding: 24px 20px calc(var(--safe-bottom) + 30px);
+  display: flex; flex-direction: column; gap: 28px;
+}
+.page-section { display: flex; flex-direction: column; gap: 12px; }
+.page-section h2 { margin: 0; }
+.page-done { margin-top: -6px; }
+
+/* QR code: on screen only in the #share view (shown to someone in person); always on paper */
+.qr-card {
+  display: none; flex-direction: column; align-items: center; gap: 14px; padding: 20px;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  text-align: center;
+}
+.about.is-share .qr-card { display: flex; }
+.qr-card img { display: block; width: min(68vw, 260px); height: auto; aspect-ratio: 1; border-radius: var(--radius-sm); }
+.qr-text { display: flex; flex-direction: column; gap: 4px; }
+.qr-text p { margin: 0; }
+.qr-text .stamp { font-size: 15px; color: var(--primary); }
+.qr-how { font-size: 15px; color: var(--ink-muted); }
+.qr-url { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+
+.story-list { display: flex; flex-direction: column; gap: 12px; }
+.story {
+  padding: 16px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.story-name { margin: 0; font-family: var(--font-condensed); font-size: 30px; line-height: 1; font-weight: 700; }
+.story-who {
+  margin: 0; font-family: var(--font-condensed); font-size: 13px; line-height: 16px; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted);
+}
+.story-text { margin: 4px 0 0; font-size: 16px; line-height: 1.5; }
+/* A story still to be written: easy to spot, on screen and on paper */
+.story-text.is-placeholder { color: var(--ink-muted); font-style: italic; padding-left: 10px; border-left: 3px solid var(--surface-brand); }
+.story-note { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink-muted); }
+.story-note b { color: var(--ink); font-weight: 700; }
+
+.feature-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.feature-list li { display: flex; align-items: flex-start; gap: 12px; }
+.feature-list li > span:last-child { display: flex; flex-direction: column; gap: 1px; }
+.feature-list b { font-size: 17px; font-weight: 600; }
+.feature-list li > span:last-child > span { font-size: 15px; line-height: 1.4; color: var(--ink-muted); }
+.feature-icon {
+  width: 40px; height: 40px; flex: none; border-radius: var(--radius-md);
+  background: var(--surface-tint); color: var(--primary); display: flex; align-items: center; justify-content: center;
+}
+.feature-icon.is-gps { color: var(--map-gps); }
+.feature-icon.is-yours { background: var(--yours-soft); color: var(--yours); }
+.coming { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-muted); }
+.coming b { color: var(--ink); font-weight: 600; }
+
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
+.steps li { counter-increment: step; position: relative; padding-left: 40px; min-height: 28px; font-size: 16px; line-height: 1.45; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--primary); color: var(--on-primary);
+  font: 700 16px/28px var(--font-condensed); text-align: center;
+}
+.checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.checks li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.45; }
+.checks li::before {
+  content: ""; position: absolute; left: 0; top: 3px; width: 18px; height: 18px;
+  border: 2px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+.feedback-card { padding: 18px; background: var(--surface-tint); border-radius: var(--radius-lg); }
+.feedback-card p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; }
+.feedback-title { margin: 0; font-family: var(--font-condensed); font-size: 26px; line-height: 1.1; font-weight: 700; }
+.signoff { display: block; margin-top: 6px; font-family: var(--font-condensed); font-size: 18px; font-weight: 600; }
+
+/* User's Manual */
+.manual-toc { display: flex; flex-wrap: wrap; gap: 8px; }
+.toc-link {
+  min-height: 36px; padding: 0 14px; border: 1.5px solid var(--line-strong); border-radius: 18px;
+  background: transparent; font-size: 15px; font-weight: 600;
+}
+.toc-link:active { background: var(--surface-tint); }
+.manual-section { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 12px; }
+.manual-section h2 { margin: 0; font-family: var(--font-condensed); font-size: 26px; line-height: 1.1; font-weight: 700; }
+.manual-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.5; }
+.manual-list li::marker { color: var(--ink-muted); }
+.trouble { margin: 0; display: flex; flex-direction: column; }
+.trouble dt { font-weight: 600; font-size: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.trouble dt:first-child { padding-top: 0; border-top: 0; }
+.trouble dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.45; color: var(--ink-muted); }
+
 /* ---------- Test readout (test mode only: tap the version in About Haiku five times) ---------- */
 .test-readout {
   position: absolute; left: 8px; bottom: calc(var(--safe-bottom) + 140px); z-index: 6; margin: 0;
@@ -444,3 +549,84 @@ a { color: var(--primary); }
 }
 /* On the map screen the bottom is busy (buttons, sheets), so messages show under the top bar. */
 [data-view="map"] .toast { top: calc(var(--safe-top) + 64px); bottom: auto; }
+
+/* ---------- Printing ----------
+ * Prints the screen that's open. About Haiku prints as the beta flyer: one Letter page,
+ * QR code included. To print it, open https://mountainprana.github.io/mpmw-prototype/#share
+ * on a computer, then File > Print (turn on "Background graphics" if the band prints white).
+ * Day colors always (tokens.css). */
+@page { size: letter; margin: 0.4in; }
+@media print {
+  :root { --brand-ink-soft: var(--ridge-800); --contour: var(--ridge-600); }   /* Day values */
+  html, body { height: auto; overflow: visible; background: none; }
+  body { font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .view, .toast, .scrim, .sheet { display: none !important; }
+  .view.is-active { display: block !important; position: static; }
+  .page-scroll { overflow: visible; }
+  .page { background: none; }
+  .page-back, .page-done, .manual-toc { display: none !important; }
+  .manual .page-sticker { display: none; }
+  .page-header, .story, .feature-list li, .steps li, .checks li, .trouble dd, .feedback-card { break-inside: avoid; }
+  .page-header { border-radius: 14px; }
+  .page-header-inner { max-width: none; padding: 0.24in 0.28in; gap: 6px; }
+  .page-body { max-width: none; padding: 0.25in 0 0; gap: 0.2in; }
+  .manual .page-title { font-size: 28pt; }
+
+  /* The beta flyer: a 6-column grid on one page */
+  .about .page-scroll {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.22in; row-gap: 0.19in;
+  }
+  .about .page-body { display: contents; }
+  .about .page-header { grid-column: 1 / 5; grid-row: 1; }
+  .about .qr-card { grid-column: 5 / 7; grid-row: 1; }
+  .about .stories, .about .features, .about .feedback-card, .about .about-credits { grid-column: 1 / 7; }
+  .about .howto { grid-column: 1 / 4; }
+  .about .tryit { grid-column: 4 / 7; }
+
+  .about .page-contours { right: -50px; top: 10px; width: 210px; height: 184px; }
+  .about .page-sticker { top: auto; bottom: 0.2in; right: 0.3in; width: 0.82in; height: 0.82in; font-size: 9pt; line-height: 10pt; }
+  .about .page-lead { padding-right: 1in; }
+  .about .page-brand .stamp { font-size: 8pt; line-height: 10pt; }
+  .about .wordmark span { font-size: 18pt; line-height: 20pt; }
+  .about .page-title { font-size: 30pt; margin-top: 4px; }
+  .about .page-lead { font-size: 11pt; line-height: 1.42; max-width: none; }
+
+  .about .qr-card {
+    display: flex !important; justify-content: center; gap: 8px; padding: 0.14in;
+    border-color: var(--line-strong);
+  }
+  .about .qr-card img { width: 1.6in; }
+  .about .qr-text .stamp { font-size: 10pt; line-height: 12pt; }
+  .about .qr-how { font-size: 8pt; line-height: 1.3; }
+  .about .qr-url { font-size: 8pt; }
+
+  .about .page-section { gap: 7px; }
+  .about .page-section > h2.stamp { font-size: 9pt; line-height: 11pt; }
+  .about .story-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.18in; }
+  .about .story { padding: 0.13in 0.16in; gap: 3px; }
+  .about .story-name { font-size: 20pt; }
+  .about .story-who { font-size: 8pt; line-height: 10pt; }
+  .about .story-text { font-size: 10pt; line-height: 1.45; margin-top: 2px; }
+  .about .story-note { font-size: 9pt; }
+
+  .about .feature-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.13in 0.2in; }
+  .about .feature-list li { gap: 8px; }
+  .about .feature-icon { width: 28px; height: 28px; border-radius: 6px; }
+  .about .feature-icon svg { width: 17px; height: 17px; }
+  .about .feature-list b { font-size: 10.5pt; }
+  .about .feature-list li > span:last-child > span { font-size: 9pt; line-height: 1.35; }
+  .about .coming { font-size: 9pt; }
+
+  .about .steps, .about .checks { gap: 7px; }
+  .about .steps li, .about .checks li { font-size: 9.5pt; line-height: 1.4; min-height: 0; }
+  .about .steps li { padding-left: 27px; }
+  .about .steps li::before { top: 0; width: 18px; height: 18px; font-size: 10pt; line-height: 18px; }
+  .about .checks li { padding-left: 22px; }
+  .about .checks li::before { top: 2px; width: 12px; height: 12px; border-width: 1.5px; }
+
+  .about .feedback-card { padding: 0.12in 0.18in; display: flex; align-items: baseline; gap: 0.18in; }
+  .about .feedback-title { font-size: 15pt; flex: none; }
+  .about .feedback-card p { margin: 0; font-size: 10pt; line-height: 1.4; }
+  .about .signoff { display: inline; margin: 0 0 0 4px; font-size: 11pt; }
+  .about .about-credits { font-size: 7pt; line-height: 1.35; margin-top: -0.06in; }
+}

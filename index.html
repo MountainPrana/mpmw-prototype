@@ -59,12 +59,13 @@
       <span class="stamp">by MountainPrana Map Works</span>
     </div>
     <div class="welcome-hero">
+      <!-- data-letter: the hidden way to the beta flyer (tap U, K, I, A, H; see app.js) -->
       <h1 class="acrostic" aria-label="Hike, and I'll keep up.">
-        <span aria-hidden="true"><b>H</b><i>ike,</i></span>
-        <span aria-hidden="true"><b>A</b><i>nd</i></span>
-        <span aria-hidden="true"><b>I</b><i>’ll</i></span>
-        <span aria-hidden="true"><b>K</b><i>eep</i></span>
-        <span aria-hidden="true"><b>U</b><i>p.</i></span>
+        <span aria-hidden="true" data-letter="H"><b>H</b><i>ike,</i></span>
+        <span aria-hidden="true" data-letter="A"><b>A</b><i>nd</i></span>
+        <span aria-hidden="true" data-letter="I"><b>I</b><i>’ll</i></span>
+        <span aria-hidden="true" data-letter="K"><b>K</b><i>eep</i></span>
+        <span aria-hidden="true" data-letter="U"><b>U</b><i>p.</i></span>
       </h1>
       <div class="sticker" aria-hidden="true">Works<br>offline</div>
     </div>
@@ -84,15 +85,9 @@
         Drop your own waypoints and notes.
       </li>
     </ul>
-    <!-- Shown when Welcome is opened as About Haiku from the menu -->
-    <p class="about-credits" data-about hidden>
-      <b id="about-version">Haiku beta</b> · by MountainPrana Map Works<br>
-      Maps © MountainPrana Map Works. Built with MapLibre GL JS and PMTiles (BSD licenses).
-      Type: Barlow (SIL Open Font License). Compass correction: NOAA World Magnetic Model
-      2025, via magvar (MIT license). Check alignment: © OpenStreetMap contributors.
-    </p>
     <div class="welcome-actions">
-      <button type="button" class="btn btn-primary btn-block" data-action="about-back" data-about hidden>Back to my maps</button>
+      <!-- Shown when Welcome is opened again from the Haiku menu -->
+      <button type="button" class="btn btn-primary btn-block" data-action="page-back" data-revisit hidden>Back to my maps</button>
       <button type="button" class="btn btn-primary btn-block" data-action="welcome-done" data-first-open>Open my maps</button>
       <button type="button" class="btn btn-outline btn-block" data-action="welcome-import" data-first-open>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="M9 14h6"/></svg>
@@ -162,6 +157,248 @@
   </div>
   <div id="app-scrim" class="scrim" data-action="close-app-menu" hidden></div>
   <section id="app-sheet" class="sheet" aria-label="Haiku menu" hidden></section>
+</section>
+
+<!-- ===================== About Haiku and the beta flyer (item 30) =====================
+     One page, three uses: About Haiku from the menu (#about, no QR code); the same page with
+     the QR code for showing someone in person (#share, from the hidden tap on Welcome); and
+     the printed flyer (print any of them: the QR code always prints). To print: open
+     https://mountainprana.github.io/mpmw-prototype/#share on a computer, then File > Print.
+     The trail name stories are marked TO WRITE below. -->
+<section id="view-about" class="view page about" aria-label="About Haiku">
+  <div class="page-scroll">
+    <header class="page-header">
+      <svg class="contour-art page-contours" viewBox="0 0 160 140" aria-hidden="true"><use href="#contours"/></svg>
+      <div class="page-header-inner">
+        <button type="button" class="btn page-back" data-action="page-back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          My maps
+        </button>
+        <div class="page-brand">
+          <div class="wordmark">
+            <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+            <span>Haiku</span>
+          </div>
+          <span class="stamp">by MountainPrana Map Works</span>
+        </div>
+        <h1 class="display page-title">Help me test Haiku</h1>
+        <p class="page-lead">I make trail maps. Haiku is the free phone app that carries them: the whole printed map on your phone, your blue dot on it, and no signal needed. It's in beta, and I'd love your help testing it.</p>
+        <div class="sticker page-sticker" aria-hidden="true">Works<br>offline</div>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <section class="qr-card" aria-label="Open Haiku on your phone">
+        <img src="icons/beta-qr.svg" width="41" height="41" alt="QR code that opens Haiku">
+        <div class="qr-text">
+          <p class="stamp">Scan to open Haiku</p>
+          <p class="qr-how">Point your phone's camera at the code, then tap the link.</p>
+          <p class="qr-url">mountainprana.github.io/mpmw-prototype</p>
+        </div>
+      </section>
+
+      <section class="page-section stories">
+        <h2 class="stamp muted">Two trail names</h2>
+        <div class="story-list">
+          <article class="story">
+            <h3 class="story-name">MountainPrana</h3>
+            <p class="story-who">Tim · the mapmaker</p>
+            <!-- TO WRITE: Tim's trail name story (the trail and year, who named him and why) -->
+            <p class="story-text is-placeholder">Tim's story goes here: the trail and the year, who gave him the name, and why.</p>
+          </article>
+          <article class="story">
+            <h3 class="story-name">Haiku</h3>
+            <p class="story-who">Molly · the app's namesake</p>
+            <!-- TO WRITE: Molly's trail name story -->
+            <p class="story-text is-placeholder">Molly's story goes here. On our first thru-hike together, she left haiku in the trail registers.</p>
+            <p class="story-note">The name is also the tagline: <b>H</b>ike, <b>A</b>nd <b>I</b>'ll <b>K</b>eep <b>U</b>p.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="page-section features">
+        <h2 class="stamp muted">What Haiku does</h2>
+        <ul class="feature-list">
+          <li>
+            <span class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14"/><path d="M15 6v14"/></svg></span>
+            <span><b>Works with no signal</b><span>Maps live on your phone. In airplane mode, GPS still shows where you are.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 13h8"/><path d="M8 17h5"/></svg></span>
+            <span><b>The whole printed map</b><span>Legend, notes and elevation profile, just like the paper copy.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon is-gps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg></span>
+            <span><b>Your blue dot</b><span>Your GPS location right on the map, with coordinates and accuracy.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon is-gps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l7.5 18.5-7.5-4.2-7.5 4.2z"/></svg></span>
+            <span><b>Compass mode</b><span>Point the phone and the map turns with you, corrected to true north.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon is-yours"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h11l-2.5 4 2.5 4H6"/></svg></span>
+            <span><b>Your own waypoints</b><span>Press and hold to drop one, with notes, photos and a link.</span></span>
+          </li>
+          <li>
+            <span class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
+            <span><b>Day and Night</b><span>Follows your phone's light or dark mode. The map is never recolored.</span></span>
+          </li>
+        </ul>
+        <p class="coming"><b>Coming next:</b> tap a printed symbol for its details, GeoTIFF and GeoPDF maps, backing up your waypoints, and a map store.</p>
+      </section>
+
+      <section class="page-section howto">
+        <h2 class="stamp muted">How to try it</h2>
+        <ol class="steps">
+          <li>Scan the QR code, or open <b>mountainprana.github.io/mpmw-prototype</b>: Safari on iPhone, Chrome on Android.</li>
+          <li>Add it to your Home Screen. iPhone: <b>Share</b>, then <b>Add to Home Screen</b>. Android: <b>⋮</b>, then <b>Add to Home screen</b>. Open Haiku from there from now on.</li>
+          <li>Get a test map from me: I'll AirDrop or send you a map file. Save it to Files.</li>
+          <li>In Haiku, tap <b>Open a map file</b> and pick it. It stays on your phone and opens with no signal.</li>
+        </ol>
+      </section>
+
+      <section class="page-section tryit">
+        <h2 class="stamp muted">What to try</h2>
+        <ul class="checks">
+          <li>Is the blue dot where you're standing?</li>
+          <li>Airplane mode on: does your map still open, with you on it?</li>
+          <li>Tap the location button twice for compass mode, then turn around. Does the map turn with you?</li>
+          <li>Drop a waypoint with a note and a photo. Close Haiku and find it again.</li>
+          <li>Anything confusing, slow or broken. Confusing counts!</li>
+        </ul>
+      </section>
+
+      <section class="feedback-card">
+        <h2 class="feedback-title">Tell me what you find</h2>
+        <p>Text me, or tell me next time you see me. Say what you tapped and what happened; a screenshot helps. Thank you! <span class="signoff">Tim, MountainPrana</span></p>
+      </section>
+
+      <p class="about-credits">
+        <b id="about-version">Haiku beta</b> · by MountainPrana Map Works · free, and the maps work with no signal<br>
+        Maps © MountainPrana Map Works. Built with MapLibre GL JS and PMTiles (BSD licenses).
+        Type: Barlow (SIL Open Font License). Compass correction: NOAA World Magnetic Model
+        2025, via magvar (MIT license). Check alignment: © OpenStreetMap contributors.
+      </p>
+      <button type="button" class="btn btn-primary btn-block page-done" data-action="page-back">Back to my maps</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== User's Manual (item 32) =====================
+     The beta parts of the User Manual doc (https://claude.ai/artifact/F5LEEHwqm6qnMhBcPLQrg8),
+     kept in the app so it works with no signal. When a feature ships, update both. -->
+<section id="view-manual" class="view page manual" aria-label="User's Manual">
+  <div class="page-scroll">
+    <header class="page-header">
+      <svg class="contour-art page-contours" viewBox="0 0 160 140" aria-hidden="true"><use href="#contours"/></svg>
+      <div class="page-header-inner">
+        <button type="button" class="btn page-back" data-action="page-back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          My maps
+        </button>
+        <div class="page-brand">
+          <div class="wordmark">
+            <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+            <span>Haiku</span>
+          </div>
+          <span class="stamp" id="manual-version">User's Manual</span>
+        </div>
+        <h1 class="display page-title">User's Manual</h1>
+        <p class="page-lead">How to use the Haiku beta. Like the rest of the app, this page works with no signal.</p>
+      </div>
+    </header>
+
+    <div class="page-body manual-body">
+      <nav class="manual-toc" aria-label="In this manual">
+        <button type="button" class="toc-link" data-action="manual-jump" data-target="m-install">Install</button>
+        <button type="button" class="toc-link" data-action="manual-jump" data-target="m-maps">Get a map</button>
+        <button type="button" class="toc-link" data-action="manual-jump" data-target="m-field">On the map</button>
+        <button type="button" class="toc-link" data-action="manual-jump" data-target="m-waypoints">Waypoints</button>
+        <button type="button" class="toc-link" data-action="manual-jump" data-target="m-help">Troubleshooting</button>
+      </nav>
+
+      <section class="manual-section" id="m-install">
+        <h2>Install it</h2>
+        <ol class="steps">
+          <li>With a signal, open <b>mountainprana.github.io/mpmw-prototype</b>: Safari on iPhone, Chrome on Android.</li>
+          <li>Add it to your Home Screen. iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>. Android: tap <b>⋮</b>, then <b>Add to Home screen</b> (or <b>Install app</b>).</li>
+          <li>Open Haiku from the Home Screen from then on. On iPhone, Safari can clear saved maps for pages that aren't on the Home Screen, and the Home Screen app keeps its own maps, separate from Safari.</li>
+        </ol>
+      </section>
+
+      <section class="manual-section" id="m-maps">
+        <h2>Get a map</h2>
+        <ul class="manual-list">
+          <li>In the beta, Haiku opens <b>.pmtiles</b> map files. Ask Tim for one and save it in Files.</li>
+          <li>On My maps, tap <b>Open a map file</b> and choose it. Haiku saves it on this phone and marks it <b>Offline ready</b>; from then on it opens with no signal.</li>
+          <li>MountainPrana maps are listed under <b>MountainPrana maps</b>; any other map file under <b>Your own maps</b>.</li>
+        </ul>
+      </section>
+
+      <section class="manual-section" id="m-field">
+        <h2>On the map</h2>
+        <ul class="manual-list">
+          <li>Every map shows exactly as printed, legend and notes included. Pinch to zoom; drag to move.</li>
+          <li><b>Blue dot:</b> your location. The card at the bottom shows your coordinates and accuracy, or warns when you're outside this map.</li>
+          <li><b>Follow</b> (the blue target button) keeps the map centered on you as you move.</li>
+          <li><b>Compass mode:</b> tap the target button again. The map turns with the phone so it lines up with the ground around you (corrected to true north), and a cone on the blue dot shows which way you face. On iPhone, allow Motion &amp; Orientation access the first time. Tap a third time to go back to north up.</li>
+          <li>A drag of about 1/4 inch stops following and compass mode; a resting thumb or a pinch doesn't.</li>
+          <li><b>Turn the map yourself:</b> twist with two fingers (when compass mode is off). A north arrow appears; tap it to put north back up.</li>
+          <li><b>Show whole map</b> (the corners button) shows the whole page, north up, the way it was printed.</li>
+          <li><b>⋯</b> has Your waypoints (the ones on this map), Check alignment (lays OpenStreetMap under the map; needs a signal), Map info, and Remove from this phone.</li>
+          <li><b>No signal needed.</b> GPS works without cell service, so airplane mode saves battery and still shows where you are.</li>
+        </ul>
+      </section>
+
+      <section class="manual-section" id="m-waypoints">
+        <h2>Your own waypoints</h2>
+        <ul class="manual-list">
+          <li><b>Add one:</b> press and hold the map, or tap the orange <b>+</b> to add one at your blue dot. Pick a symbol, add a name, description, photos or a link, and save.</li>
+          <li><b>Add to something printed:</b> choose <b>Existing waypoint</b> as the symbol. A ring goes around the printed symbol instead of a second marker.</li>
+          <li>On the map they show as their symbol only, and get smaller as you zoom out. Tap one to see it, then <b>Edit</b> or <b>Delete</b>.</li>
+          <li>They show on every map that covers the spot, your own maps included. For now they're saved on this phone only.</li>
+        </ul>
+      </section>
+
+      <section class="manual-section">
+        <h2>Day, Night and the menu</h2>
+        <ul class="manual-list">
+          <li>Haiku follows your phone's light or dark mode. The map itself is never recolored.</li>
+          <li>On My maps, tap <b>Haiku</b> at the top for the menu: Welcome, About Haiku (the story, version and credits) and this manual.</li>
+        </ul>
+      </section>
+
+      <section class="manual-section" id="m-help">
+        <h2>Troubleshooting</h2>
+        <dl class="trouble">
+          <dt>No blue dot</dt>
+          <dd>Turn on location access for Haiku (or for Safari) in your phone's Settings.</dd>
+          <dt>Compass mode doesn't turn the map (iPhone)</dt>
+          <dd>Close Haiku and open it again, tap the location button twice, and tap Allow when it asks about Motion &amp; Orientation.</dd>
+          <dt>"You're outside this map"</dt>
+          <dd>Your position is off this map's area: check you opened the right map.</dd>
+          <dt>A saved map is gone (iPhone)</dt>
+          <dd>Add Haiku to the Home Screen and use it from there, then open the map file again.</dd>
+          <dt>A GeoTIFF or GeoPDF won't open</dt>
+          <dd>The beta opens .pmtiles map files only for now; ask Tim for a converted copy.</dd>
+          <dt>Something else looks wrong</dt>
+          <dd>Tell Tim what you tapped and what happened. A screenshot helps.</dd>
+        </dl>
+      </section>
+
+      <section class="manual-section">
+        <h2>Coming next</h2>
+        <ul class="manual-list">
+          <li>Tap a printed symbol for its details.</li>
+          <li>GeoTIFF and GeoPDF maps.</li>
+          <li>Back up your waypoints to a file.</li>
+          <li>The MountainPrana map store.</li>
+        </ul>
+      </section>
+
+      <button type="button" class="btn btn-primary btn-block page-done" data-action="page-back">Back to my maps</button>
+    </div>
+  </div>
 </section>
 
 <!-- ===================== Map (one screen for every map) ===================== -->
