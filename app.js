@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.4.0";
+const APP_VERSION = "0.4.1";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";

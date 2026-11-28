@@ -443,6 +443,19 @@ a { color: var(--primary); }
 .page-brand .stamp { font-size: 12px; }
 .page-title { font-size: 40px; line-height: 1; margin-top: 2px; }
 .page-lead { margin: 0; font-size: 17px; line-height: 1.45; max-width: 30em; }
+/* The full haiku (item 33): each line gets its bar of the 5-7-5 mark (lengths and offsets
+   from #mark in index.html: 20 at 2, 28 at 0, 20 at 6), so the bars line up in a 28 px column */
+.page-haiku {
+  margin: 4px 0 0; display: flex; flex-direction: column; gap: 3px;
+  font-family: var(--font-condensed); font-size: 19px; line-height: 24px; font-weight: 500;
+}
+.page-haiku span { display: flex; align-items: center; }
+.page-haiku span::before {
+  content: ""; flex: none; height: 4.5px; border-radius: 2.25px; background: currentColor;
+  width: 20px; margin: 0 16px 0 2px;
+}
+.page-haiku span:nth-child(2)::before { width: 28px; margin: 0 10px 0 0; }
+.page-haiku span:nth-child(3)::before { width: 20px; margin: 0 12px 0 6px; }
 /* The sticker sits beside the back button, clear of the title on small phones */
 .page-sticker { top: calc(var(--safe-top) + 8px); right: 18px; width: 78px; height: 78px; font-size: 12px; line-height: 13px; }
 .page-body {
@@ -555,12 +568,12 @@ a { color: var(--primary); }
  * QR code included. To print it, open https://mountainprana.github.io/mpmw-prototype/#share
  * on a computer, then File > Print (turn on "Background graphics" if the band prints white).
  * Day colors always (tokens.css). */
-@page { size: letter; margin: 0.4in; }
+@page { size: letter; margin: 0.35in 0.4in; }
 @media print {
   :root { --brand-ink-soft: var(--ridge-800); --contour: var(--ridge-600); }   /* Day values */
   html, body { height: auto; overflow: visible; background: none; }
   body { font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .view, .toast, .scrim, .sheet { display: none !important; }
+  .view, .toast, .scrim, .sheet, input.visually-hidden { display: none !important; }
   .view.is-active { display: block !important; position: static; }
   .page-scroll { overflow: visible; }
   .page { background: none; }
@@ -568,13 +581,13 @@ a { color: var(--primary); }
   .manual .page-sticker { display: none; }
   .page-header, .story, .feature-list li, .steps li, .checks li, .trouble dd, .feedback-card { break-inside: avoid; }
   .page-header { border-radius: 14px; }
-  .page-header-inner { max-width: none; padding: 0.24in 0.28in; gap: 6px; }
+  .page-header-inner { max-width: none; padding: 0.2in 0.28in; gap: 5px; }
   .page-body { max-width: none; padding: 0.25in 0 0; gap: 0.2in; }
   .manual .page-title { font-size: 28pt; }
 
   /* The beta flyer: a 6-column grid on one page */
   .about .page-scroll {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.22in; row-gap: 0.19in;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.22in; row-gap: 0.12in;
   }
   .about .page-body { display: contents; }
   .about .page-header { grid-column: 1 / 5; grid-row: 1; }
@@ -585,11 +598,12 @@ a { color: var(--primary); }
 
   .about .page-contours { right: -50px; top: 10px; width: 210px; height: 184px; }
   .about .page-sticker { top: auto; bottom: 0.2in; right: 0.3in; width: 0.82in; height: 0.82in; font-size: 9pt; line-height: 10pt; }
-  .about .page-lead { padding-right: 1in; }
+  .about .page-lead, .about .page-haiku { padding-right: 1in; }
+  .about .page-haiku { font-size: 12pt; line-height: 15pt; gap: 0; margin-top: 2px; }
   .about .page-brand .stamp { font-size: 8pt; line-height: 10pt; }
   .about .wordmark span { font-size: 18pt; line-height: 20pt; }
-  .about .page-title { font-size: 30pt; margin-top: 4px; }
-  .about .page-lead { font-size: 11pt; line-height: 1.42; max-width: none; }
+  .about .page-title { font-size: 28pt; margin-top: 2px; }
+  .about .page-lead { font-size: 10.5pt; line-height: 1.38; max-width: none; }
 
   .about .qr-card {
     display: flex !important; justify-content: center; gap: 8px; padding: 0.14in;
@@ -602,14 +616,15 @@ a { color: var(--primary); }
 
   .about .page-section { gap: 7px; }
   .about .page-section > h2.stamp { font-size: 9pt; line-height: 11pt; }
-  .about .story-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.18in; }
+  /* MountainPrana's story is the longer one, so it gets the wider card */
+  .about .story-list { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.18in; }
   .about .story { padding: 0.13in 0.16in; gap: 3px; }
   .about .story-name { font-size: 20pt; }
   .about .story-who { font-size: 8pt; line-height: 10pt; }
-  .about .story-text { font-size: 10pt; line-height: 1.45; margin-top: 2px; }
+  .about .story-text { font-size: 9.5pt; line-height: 1.42; margin-top: 2px; }
   .about .story-note { font-size: 9pt; }
 
-  .about .feature-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.13in 0.2in; }
+  .about .feature-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.1in 0.2in; }
   .about .feature-list li { gap: 8px; }
   .about .feature-icon { width: 28px; height: 28px; border-radius: 6px; }
   .about .feature-icon svg { width: 17px; height: 17px; }
@@ -617,16 +632,17 @@ a { color: var(--primary); }
   .about .feature-list li > span:last-child > span { font-size: 9pt; line-height: 1.35; }
   .about .coming { font-size: 9pt; }
 
-  .about .steps, .about .checks { gap: 7px; }
-  .about .steps li, .about .checks li { font-size: 9.5pt; line-height: 1.4; min-height: 0; }
+  .about .steps, .about .checks { gap: 5px; }
+  .about .steps li, .about .checks li { font-size: 9pt; line-height: 1.38; min-height: 0; }
   .about .steps li { padding-left: 27px; }
   .about .steps li::before { top: 0; width: 18px; height: 18px; font-size: 10pt; line-height: 18px; }
   .about .checks li { padding-left: 22px; }
   .about .checks li::before { top: 2px; width: 12px; height: 12px; border-width: 1.5px; }
 
-  .about .feedback-card { padding: 0.12in 0.18in; display: flex; align-items: baseline; gap: 0.18in; }
+  .about .feedback-card { padding: 0.1in 0.18in; display: flex; align-items: baseline; gap: 0.18in; }
   .about .feedback-title { font-size: 15pt; flex: none; }
   .about .feedback-card p { margin: 0; font-size: 10pt; line-height: 1.4; }
   .about .signoff { display: inline; margin: 0 0 0 4px; font-size: 11pt; }
-  .about .about-credits { font-size: 7pt; line-height: 1.35; margin-top: -0.06in; }
+  .about .about-credits { font-size: 7.5pt; line-height: 1.35; margin-top: -0.04in; }
+  .about .credits-more { display: none; }
 }
