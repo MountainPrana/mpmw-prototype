@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.4.2";
+const APP_VERSION = "0.5.0";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -95,6 +95,7 @@ const ICONS = {
   mark: '<svg width="24" height="24" viewBox="-1 -3 30 30" fill="currentColor" aria-hidden="true"><use href="#mark"/></svg>',
   book: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></svg>',
   location: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>',
+  share: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>',
   searching: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>'
 };
 
@@ -1280,6 +1281,95 @@ async function deleteWaypoint(id) {
   toast("Deleted", 2000);
 }
 
+// ---------------------------------------------------------------- export your waypoints (item 18)
+//
+// GPX 1.1, the standard waypoint file: Gaia, CalTopo, Google Earth, QGIS and most GPS apps
+// open it. Each waypoint keeps its name, description, symbol, link and date; Haiku's own
+// fields (id, map, printed waypoint) ride in <extensions> so an import (item 34) could bring
+// them back. Photos stay on the phone: GPX can't hold them (Tim, 2026-11-30).
+
+const GPX_NS_HAIKU = "https://mountainprana.github.io/mpmw-prototype/gpx/1";
+
+function localDate(t = Date.now()) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function waypointsGpx(list, title) {
+  const iso = (t) => new Date(t).toISOString();
+  const wpts = list.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map((w) => {
+    const sym = symbolFor(w.type).name;
+    const name = w.name || (w.type === "existing" ? "Your note" : sym);
+    const haiku = [
+      `<haiku:id>${esc(w.id)}</haiku:id>`,
+      w.mapId ? `<haiku:map>${esc(w.mapId)}</haiku:map>` : "",
+      w.mpmwId ? `<haiku:printed>${esc(w.mpmwId)}</haiku:printed>` : "",
+      w.updatedAt ? `<haiku:updated>${iso(w.updatedAt)}</haiku:updated>` : "",
+      w.photos && w.photos.length ? `<haiku:photos>${w.photos.length}</haiku:photos>` : ""
+    ].filter(Boolean).join("");
+    return `  <wpt lat="${Number(w.lat).toFixed(7)}" lon="${Number(w.lon).toFixed(7)}">\n` +
+      (w.createdAt ? `    <time>${iso(w.createdAt)}</time>\n` : "") +
+      `    <name>${esc(name)}</name>\n` +
+      (w.description ? `    <desc>${esc(w.description)}</desc>\n` : "") +
+      (w.link ? `    <link href="${esc(w.link)}"><text>${esc(w.link)}</text></link>\n` : "") +
+      `    <sym>${esc(sym)}</sym>\n` +
+      `    <type>${esc(w.type)}</type>\n` +
+      `    <extensions><haiku:waypoint>${haiku}</haiku:waypoint></extensions>\n` +
+      `  </wpt>\n`;
+  }).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Haiku beta ${APP_VERSION} by MountainPrana Map Works"\n` +
+    `  xmlns="http://www.topografix.com/GPX/1/1" xmlns:haiku="${GPX_NS_HAIKU}"\n` +
+    `  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"\n` +
+    `  xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n` +
+    `  <metadata><name>${esc(title)}</name><time>${iso(Date.now())}</time></metadata>\n` +
+    wpts + `</gpx>\n`;
+}
+
+// Hands the file to the phone's share sheet (AirDrop, Mail, Messages, Save to Files) where
+// the browser allows it; otherwise saves it as a download. Called straight from the tap,
+// because the share sheet only opens from one.
+function exportWaypoints(list, title, fileName) {
+  if (!list.length) { toast("No waypoints to export yet."); return; }
+  const n = list.length;
+  const photos = list.reduce((sum, w) => sum + (w.photos ? w.photos.length : 0), 0);
+  const done = `Exported ${n} waypoint${n === 1 ? "" : "s"}` +
+    (photos ? `. Photos stay on this phone.` : ".");
+  const file = new File([waypointsGpx(list, title)], fileName, { type: "application/gpx+xml" });
+  let canShare = false;
+  try { canShare = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch { /* old browser */ }
+  if (canShare) {
+    navigator.share({ files: [file], title: fileName })
+      .then(() => toast(done))
+      .catch((err) => { if (err && err.name !== "AbortError") downloadFile(file, done); });
+    return;
+  }
+  downloadFile(file, done);
+}
+
+function downloadFile(file, done) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast(done);
+}
+
+function exportAllWaypoints() {
+  closeAppMenu();
+  exportWaypoints(state.waypoints, "Haiku waypoints", `Haiku waypoints ${localDate()}.gpx`);
+}
+
+function exportMapWaypoints() {
+  const title = state.current ? state.current.title : "This map";
+  const safe = title.replace(/[\\/:*?"<>|]+/g, "-").trim();
+  exportWaypoints(waypointsOnCurrentMap(), `Haiku waypoints: ${title}`, `Haiku waypoints ${safe} ${localDate()}.gpx`);
+}
+
 // ---------------------------------------------------------------- More menu, list, map info
 
 function openMore() {
@@ -1324,7 +1414,9 @@ function openList() {
     </button>`).join("");
   openSheet("list", `
     ${sheetHead("Your waypoints", state.current.title)}
-    ${rows ? `<div class="menu">${rows}</div>`
+    ${rows ? `<div class="menu">${rows}</div>
+      <button type="button" class="btn btn-outline btn-block list-export" data-action="export-map-waypoints">${ICONS.share} Export these as GPX</button>
+      <p class="list-export-note">A GPX file for a backup or another app. Photos stay on this phone.</p>`
       : `<p class="empty-note">No waypoints on this map yet. Press and hold the map to add one, or tap the orange + to add one where you are.</p>`}`);
 }
 
@@ -1375,7 +1467,9 @@ function openAppMenu() {
   const items = [
     item("welcome", ICONS.mark, "Welcome", "The first screen: what Haiku is"),
     item("about", ICONS.info, "About Haiku", "The trail names, what's in the beta, version"),
-    item("manual", ICONS.book, "User's Manual", "How to use Haiku · works with no signal")
+    item("manual", ICONS.book, "User's Manual", "How to use Haiku · works with no signal"),
+    item("export-all-waypoints", ICONS.share, "Export your waypoints",
+      `${state.waypoints.length} on this phone, all maps · a GPX file for a backup or another app`)
   ];
   if (MAP_STORE_URL) {
     items.push(`<a class="menu-item" href="${esc(MAP_STORE_URL)}" target="_blank" rel="noopener">
@@ -1412,6 +1506,8 @@ const actions = {
   "welcome": () => { closeAppMenu(); go("#welcome"); },
   "about": () => { closeAppMenu(); go("#about"); },
   "manual": () => { closeAppMenu(); go("#manual"); },
+  "export-all-waypoints": exportAllWaypoints,
+  "export-map-waypoints": exportMapWaypoints,
   "page-back": backToMaps,
   "manual-jump": (el) => $("#" + el.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" }),
   "north-up": () => {

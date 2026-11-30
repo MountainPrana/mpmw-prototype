@@ -430,6 +430,9 @@ a { color: var(--primary); }
 [aria-checked="true"] > .switch::after { transform: translateX(18px); }
 .wp-row-icon { width: 36px; height: 36px; flex: none; border-radius: var(--radius-md); background: var(--yours-soft); display: flex; align-items: center; justify-content: center; }
 .empty-note { margin: 0; color: var(--ink-muted); font-size: 15px; line-height: 1.4; }
+/* Export at the foot of Your waypoints (item 18). */
+.list-export { margin-top: 12px; }
+.list-export-note { margin: 8px 0 0; color: var(--ink-muted); font-size: 14px; line-height: 1.4; text-align: center; }
 .info-list { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 15px; }
 .info-list dt { color: var(--ink-muted); }
 .info-list dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
