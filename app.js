@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.5.0";
+const APP_VERSION = "0.6.0";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -254,9 +254,9 @@ function readMapInfo(meta, fileName) {
   const name = meta && typeof meta.name === "string" && meta.name !== "map" ? meta.name : "";
   if (m && m.id) {
     return { id: "mpmw-" + m.id, title: m.title || name || base, region: m.region || "",
-      version: m.version || "", publisher: "mpmw" };
+      version: m.version || "", publisher: "mpmw", printed: readPrinted(m) };
   }
-  return { id: null, title: name || base, region: "", version: "", publisher: null };
+  return { id: null, title: name || base, region: "", version: "", publisher: null, printed: [] };
 }
 
 async function openMapFile(file) {
@@ -283,7 +283,7 @@ async function openMapFile(file) {
   const rec = {
     id: info.id || "file-" + newId(),
     title: info.title, region: info.region, version: info.version, publisher: info.publisher,
-    fileName: file.name, size: file.size,
+    printed: info.printed, fileName: file.name, size: file.size,
     bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
     minZoom: header.minZoom, maxZoom: header.maxZoom,
     addedAt: Date.now(), file, thumb: null, saved: false
@@ -328,7 +328,7 @@ async function openMapUrl(url) {
     const info = readMapInfo(meta, url.split("/").pop());
     const rec = {
       id: "url-" + url, url, title: info.title, region: info.region, version: info.version,
-      publisher: info.publisher, fileName: url.split("/").pop(), size: 0,
+      publisher: info.publisher, printed: info.printed, fileName: url.split("/").pop(), size: 0,
       bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
       minZoom: header.minZoom, maxZoom: header.maxZoom, addedAt: Date.now(), saved: false,
       thumb: await makeThumbnail(archive, header).catch(() => null)
@@ -439,7 +439,9 @@ function ensureMap() {
   sizeWaypointsForZoom();
   map.on("click", (e) => {
     if (e.originalEvent && e.originalEvent.target.closest(".wp-marker")) return;
-    if (["waypoint", "more", "list", "info"].includes(state.sheet)) closeSheet();
+    const hit = printedAt(e.point);
+    if (hit) return openPrinted(hit.id);
+    if (["waypoint", "more", "list", "info", "printed"].includes(state.sheet)) closeSheet();
   });
   map.on("contextmenu", (e) => { e.preventDefault(); startAdd(e.lngLat, "pressed"); });
   setupLongPress();
@@ -485,6 +487,7 @@ async function openMap(rec) {
     if (state.compass) setCompass(false, "opened a map");
     fitWhole(false);
     renderWaypointMarkers();
+    renderPrintedSpots();
   }
   $("#map-title").textContent = rec.title;
   renderGpsCard();
@@ -512,8 +515,10 @@ function onCurrentMap(lat, lon) {
 
 function showTipIfNeeded() {
   if (Settings.get("tipSeen") === "1") { $("#tip").hidden = true; return; }
-  // Printed symbols become tappable when the map's waypoints.geojson is loaded (next step).
-  $("#tip-text").textContent = "Press and hold anywhere on the map to add your own waypoint.";
+  // Maps that carry their waypoints (item 36) have tappable printed symbols.
+  $("#tip-text").textContent = printedOnMap().length
+    ? "Tap a number or symbol printed on the map for its details. Press and hold anywhere to add your own waypoint."
+    : "Press and hold anywhere on the map to add your own waypoint.";
   $("#tip").hidden = false;
 }
 
@@ -1032,7 +1037,7 @@ function openSheet(kind, html) {
   sheet.scrollTop = 0;
   sheet.setAttribute("aria-label", {
     add: "New waypoint", waypoint: "Waypoint details", more: "More", list: "Your waypoints",
-    info: "Map info", confirm: "Please confirm"
+    info: "Map info", confirm: "Please confirm", printed: "Printed waypoint"
   }[kind] || "");
 }
 
@@ -1047,6 +1052,7 @@ function closeSheet() {
   if (draftMarker) { draftMarker.remove(); draftMarker = null; }
   state.draft = null;
   if (state.selectedId) markSelected(null);
+  if (printedRing) markPrinted(null);
 }
 
 let photoUrls = [];
@@ -1085,6 +1091,7 @@ function startAdd(lngLat, source) {
     syncDraftFromForm();
     revokePhotoUrls();
     Object.assign(state.draft, { lat, lon, source });
+    if (state.draft.type === "existing") snapToPrinted(state.draft);
   } else {
     closeSheet();
     const lastType = Settings.get("lastType");
@@ -1129,7 +1136,8 @@ function syncDraftFromForm() {
 function renderAddSheet() {
   const d = state.draft;
   const existing = d.type === "existing";
-  const where = { gps: "At your location", pressed: "Where you pressed", saved: "Saved spot" }[d.source] +
+  const where = { gps: "At your location", pressed: "Where you pressed", saved: "Saved spot",
+    printed: "On a printed waypoint" }[d.source] +
     (onCurrentMap(d.lat, d.lon) ? "" : ", outside this map");
   const title = d.id ? (existing ? "Edit your note" : "Edit waypoint")
     : existing ? "Add to a printed symbol" : "New waypoint";
@@ -1279,6 +1287,136 @@ async function deleteWaypoint(id) {
   closeSheet();
   renderWaypointMarkers();
   toast("Deleted", 2000);
+}
+
+// ---------------------------------------------------------------- printed waypoints: tap spots (item 36)
+//
+// A map file can carry its own waypoints (tools/make-town-map.py writes them into the
+// PMTiles metadata, under mpmw.waypoints). They're already printed on the map, so nothing is
+// drawn: each is an invisible tap spot 44 px across. Tapping one rings it (dashed Deep Ridge,
+// map-select) and opens its details; Add your note attaches an Existing waypoint to its id.
+
+const PRINTED_TAP_RADIUS = 22;   // px: a 44 px tap target
+const PRINTED_SNAP_PX = 36;      // an Existing waypoint this close to a printed one snaps onto it
+let printedRing = null;
+
+function readPrinted(m) {
+  const fc = m && m.waypoints;
+  if (!fc || !Array.isArray(fc.features)) return [];
+  return fc.features.map((f) => {
+    const p = (f && f.properties) || {};
+    const c = f && f.geometry && f.geometry.coordinates;
+    if (!c || !isFinite(c[0]) || !isFinite(c[1]) || p.id === undefined || p.id === null) return null;
+    return {
+      id: String(p.id), num: p.num === undefined || p.num === null ? "" : String(p.num),
+      type: String(p.type || ""), name: String(p.name || ""), group: String(p.group || ""),
+      description: String(p.description || ""), link: String(p.link || ""),
+      lon: Number(c[0]), lat: Number(c[1])
+    };
+  }).filter(Boolean);
+}
+
+function printedOnMap() {
+  return (state.current && state.current.printed) || [];
+}
+
+function renderPrintedSpots() {
+  if (!map) return;
+  const data = { type: "FeatureCollection", features: printedOnMap().map((w) => ({
+    type: "Feature", properties: { id: w.id }, geometry: { type: "Point", coordinates: [w.lon, w.lat] }
+  })) };
+  if (map.getSource("printed-spots")) {
+    map.getSource("printed-spots").setData(data);
+    map.moveLayer("printed-spots");
+  } else {
+    map.addSource("printed-spots", { type: "geojson", data });
+    map.addLayer({ id: "printed-spots", type: "circle", source: "printed-spots",
+      paint: { "circle-radius": PRINTED_TAP_RADIUS, "circle-opacity": 0, "circle-stroke-width": 0 } });
+  }
+  markPrinted(null);
+}
+
+// The printed waypoint under a tap, nearest first; none while adding a waypoint.
+function printedAt(point) {
+  if (!map || !map.getLayer("printed-spots") || state.sheet === "add") return null;
+  let best = null, bestD = Infinity;
+  for (const f of map.queryRenderedFeatures(point, { layers: ["printed-spots"] })) {
+    const w = printedOnMap().find((x) => x.id === String(f.properties.id));
+    if (!w) continue;
+    const p = map.project([w.lon, w.lat]);
+    const d = Math.hypot(p.x - point.x, p.y - point.y);
+    if (d < bestD) { best = w; bestD = d; }
+  }
+  return best;
+}
+
+function markPrinted(w) {
+  if (printedRing) { printedRing.remove(); printedRing = null; }
+  if (!w || !map) return;
+  const el = document.createElement("div");
+  el.className = "printed-ring";
+  printedRing = new maplibregl.Marker({ element: el }).setLngLat([w.lon, w.lat]).addTo(map);
+}
+
+function openPrinted(id) {
+  const w = printedOnMap().find((x) => x.id === id);
+  if (!w || state.sheet === "add") return;
+  revokePhotoUrls();
+  markSelected(null);
+  const dist = state.fix ? fmtDistance(distanceM(state.fix.lat, state.fix.lon, w.lat, w.lon)) + " from you" : "";
+  const sub = [w.num ? `No. ${w.num}` : "", w.group, dist].filter(Boolean).join(" · ");
+  const icon = w.num ? `<span class="sheet-icon printed-num" aria-hidden="true">${esc(w.num)}</span>` : "";
+  const notes = state.waypoints.filter((x) => x.mpmwId === w.id && x.mapId === state.current.id);
+  const noteRows = notes.map((n) => `
+    <button type="button" class="menu-item" data-action="goto-waypoint" data-id="${esc(n.id)}">
+      <span class="wp-row-icon">${symbolSvg("existing", { size: 22, fill: cssVar("--yours"), detail: cssVar("--ink") })}</span>
+      <span class="menu-item-text"><b>Your note</b><span>${esc(n.description || "Tap to see or edit it")}</span></span>
+      ${ICONS.chevron}
+    </button>`).join("");
+  openSheet("printed", `
+    ${sheetHead(w.name || (w.num ? `No. ${w.num}` : "Waypoint"), sub, { icon })}
+    ${w.description ? `<p class="sheet-text">${esc(w.description)}</p>` : ""}
+    ${w.link ? `<a class="btn btn-outline btn-block" href="${esc(w.link)}" target="_blank" rel="noopener">${ICONS.external} Open link <span class="muted">· needs a signal</span></a>` : ""}
+    ${notes.length ? `<div class="menu printed-notes">${noteRows}</div>` : ""}
+    <div class="sheet-divider"></div>
+    <div class="sheet-foot">
+      <div class="sheet-foot-text"><b>On the printed map</b><span>${esc(state.current.title)}</span></div>
+      <button type="button" class="btn btn-yours" data-action="add-note" data-id="${esc(w.id)}">Add your note</button>
+    </div>`);
+  markPrinted(w);
+  revealAboveSheet([w.lon, w.lat]);
+}
+
+// Add your note: an Existing waypoint on this printed one, attached to its id.
+function startNote(id) {
+  const w = printedOnMap().find((x) => x.id === id);
+  if (!w) return;
+  closeSheet();
+  $("#tip").hidden = true;
+  state.draft = {
+    id: null, type: "existing", name: w.name, description: "", link: "", showLink: false,
+    photos: [], lat: w.lat, lon: w.lon, source: "printed", mpmwId: w.id
+  };
+  renderAddSheet();
+  drawDraftMarker();
+  revealAboveSheet([w.lon, w.lat]);
+}
+
+// Existing waypoint snaps onto the printed waypoint it was dropped on, so the note sits
+// exactly around the printed symbol and keeps its id through map updates.
+function snapToPrinted(d) {
+  d.mpmwId = null;
+  if (!map) return;
+  const at = map.project([d.lon, d.lat]);
+  let best = null, bestD = PRINTED_SNAP_PX;
+  for (const w of printedOnMap()) {
+    const p = map.project([w.lon, w.lat]);
+    const dist = Math.hypot(p.x - at.x, p.y - at.y);
+    if (dist < bestD) { best = w; bestD = dist; }
+  }
+  if (!best) return;
+  d.lat = best.lat; d.lon = best.lon; d.mpmwId = best.id;
+  if (!d.name) d.name = best.name;
 }
 
 // ---------------------------------------------------------------- export your waypoints (item 18)
@@ -1432,6 +1570,7 @@ function openInfo() {
     m.size && ["Size", fmtSize(m.size)],
     ["Zoom levels", `${m.minZoom} to ${m.maxZoom}`],
     ["Covers", `${fmtCoords(s, w)} to ${fmtCoords(n, e)}`],
+    (m.printed || []).length && ["Printed waypoints", `${m.printed.length}, tap one for its details`],
     window.magvar && ["Compass correction", fmtDeclination(magvar.magvar((s + n) / 2, (w + e) / 2))],
     ["Saved", m.saved ? "On this phone: works with no signal" : m.url ? "Test file on the computer" : "Not saved on this phone"],
     ["App", `Haiku beta ${APP_VERSION}`]
@@ -1508,6 +1647,7 @@ const actions = {
   "manual": () => { closeAppMenu(); go("#manual"); },
   "export-all-waypoints": exportAllWaypoints,
   "export-map-waypoints": exportMapWaypoints,
+  "add-note": (el) => startNote(el.dataset.id),
   "page-back": backToMaps,
   "manual-jump": (el) => $("#" + el.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" }),
   "north-up": () => {
@@ -1530,6 +1670,8 @@ const actions = {
   "pick-symbol": (el) => {
     syncDraftFromForm();
     state.draft.type = el.dataset.type;
+    if (state.draft.type !== "existing") state.draft.mpmwId = null;
+    else if (!state.draft.id) snapToPrinted(state.draft);
     revokePhotoUrls();
     renderAddSheet();
     drawDraftMarker();

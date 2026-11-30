@@ -324,6 +324,20 @@ a { color: var(--primary); }
 .wp-marker.is-halo.is-selected::after {
   width: calc(38px * var(--halo-scale, 1) + 14px); height: calc(38px * var(--halo-scale, 1) + 14px);
 }
+/* A tapped printed waypoint (item 36): a temporary dashed Deep Ridge ring, unlike the solid
+   orange halo of your own note. Taps go through it to the map. */
+.printed-ring {
+  /* Grows and shrinks with the map like the halo, so it stays around the printed symbol. */
+  width: max(44px, calc(38px * var(--halo-scale, 1) + 14px));
+  height: max(44px, calc(38px * var(--halo-scale, 1) + 14px));
+  border-radius: 50%; border: 2.5px dashed var(--map-select);
+  box-shadow: 0 0 0 1.5px var(--map-edge), inset 0 0 0 1.5px var(--map-edge); pointer-events: none;
+}
+.sheet-icon.printed-num {
+  background: var(--primary); color: var(--on-primary); border-radius: 50%;
+  font-family: var(--font-condensed); font-weight: 700; font-size: 18px;
+}
+.printed-notes { margin-top: 8px; }
 .draft-marker { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .draft-marker.is-halo {
   width: calc(38px * var(--halo-scale, 1) + 18px); height: calc(38px * var(--halo-scale, 1) + 18px);
