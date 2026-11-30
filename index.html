@@ -352,7 +352,8 @@
           <li>A drag of about 1/4 inch stops following and compass mode; a resting thumb or a pinch doesn't.</li>
           <li><b>Turn the map yourself:</b> twist with two fingers (when compass mode is off). A north arrow appears; tap it to put north back up.</li>
           <li><b>Show whole map</b> (the corners button) shows the whole page, north up, the way it was printed.</li>
-          <li><b>⋯</b> has Your waypoints (the ones on this map), Check alignment (lays OpenStreetMap under the map; needs a signal), Map info, and Remove from this phone.</li>
+          <li><b>Location off:</b> in ⋯, the Location switch stops GPS to save battery. The blue dot and its card go away, and the target button turns grey with a slash. Location stays off, even after you close Haiku, until you switch it on again or tap the target button. An amber slash means your phone's Settings block location for Haiku.</li>
+          <li><b>⋯</b> has Your waypoints (the ones on this map), Location, Check alignment (lays OpenStreetMap under the map; needs a signal), Map info, and Remove from this phone.</li>
           <li><b>No signal needed.</b> GPS works without cell service, so airplane mode saves battery and still shows where you are.</li>
         </ul>
       </section>
@@ -417,7 +418,7 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <div class="map-title" id="map-title"></div>
-    <button type="button" class="float-btn" data-action="more" aria-label="More: your waypoints, check alignment, map info">
+    <button type="button" class="float-btn" data-action="more" aria-label="More: your waypoints, location, check alignment, map info">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
     </button>
   </div>
@@ -444,6 +445,7 @@
     </button>
     <button type="button" class="float-btn float-btn-xl gps-btn" data-action="follow" aria-label="Follow my location" aria-pressed="false">
       <svg class="icon-compass" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l7.5 18.5-7.5-4.2-7.5 4.2z"/></svg>
+      <svg class="icon-off" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.5 4.5l15 15"/></svg>
       <svg class="icon-follow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
     </button>
   </div>

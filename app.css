@@ -220,6 +220,12 @@ a { color: var(--primary); }
 /* Compass mode: the location button shows a heading arrow instead of the target. */
 .gps-btn .icon-compass, .gps-btn.is-compass .icon-follow { display: none; }
 .gps-btn.is-compass .icon-compass { display: block; }
+/* Location off (item 20) or blocked in the phone's Settings (item 21): a slashed target, grey
+   when you turned it off, the warning color when Settings block it. */
+.gps-btn .icon-off, .gps-btn.is-off .icon-follow, .gps-btn.is-off .icon-compass { display: none; }
+.gps-btn.is-off .icon-off { display: block; }
+.gps-btn.is-off, .gps-btn.is-off[aria-pressed="true"] { background: var(--surface-raised); color: var(--ink-muted); }
+.gps-btn.is-blocked, .gps-btn.is-blocked[aria-pressed="true"] { color: var(--warning); }
 /* North arrow: shows when the map is turned; the needle points to north on the map. */
 .north-btn .needle-n { fill: var(--danger); }
 .north-btn .needle-s { fill: var(--ink-muted); }

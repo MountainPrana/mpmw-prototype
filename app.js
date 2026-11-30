@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.4.1";
+const APP_VERSION = "0.4.2";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -94,6 +94,7 @@ const ICONS = {
   store: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
   mark: '<svg width="24" height="24" viewBox="-1 -3 30 30" fill="currentColor" aria-hidden="true"><use href="#mark"/></svg>',
   book: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></svg>',
+  location: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>',
   searching: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>'
 };
 
@@ -104,7 +105,8 @@ const state = {
   waypoints: [],     // the user's own waypoints (all maps)
   current: null,     // the map record on screen
   fix: null,         // last GPS position { lat, lon, accuracy }
-  gps: "idle",       // idle | waiting | ok | denied
+  gps: "idle",       // idle | waiting | ok | denied (blocked in Settings) | off (turned off in ⋯)
+  locationOff: Settings.get("locationOff") === "1",  // item 20: stays off until turned on
   watchId: null,
   following: false,
   compass: false,    // the map turns with the phone's compass
@@ -599,6 +601,7 @@ function setupLongPress() {
 // ---------------------------------------------------------------- GPS
 
 function startGps() {
+  if (state.locationOff) { state.gps = "off"; renderGpsCard(); return; }
   if (state.watchId !== null) return;
   if (!("geolocation" in navigator)) { state.gps = "denied"; renderGpsCard(); return; }
   if (state.gps !== "ok") { state.gps = "waiting"; renderGpsCard(); }
@@ -641,6 +644,8 @@ function onGpsError(err) {
     stopGps();
     if (gpsMarker) { gpsMarker.remove(); gpsMarker = null; }
     state.fix = null;
+    if (state.compass) setCompass(false, "location blocked");
+    setFollowing(false);
   } else if (state.gps !== "ok") {  // no fix yet; the phone keeps trying
     state.gps = "waiting";
   }
@@ -658,6 +663,10 @@ function sizeAccuracyCircle() {
 
 function renderGpsCard() {
   const card = $("#gps-card");
+  updateGpsButton();
+  // Location turned off in ⋯ (item 20): no card; the location button shows it's off.
+  card.hidden = state.gps === "off";
+  if (card.hidden) return;
   let icon, main, sub, warn = false;
   if (state.gps === "ok" && state.fix) {
     const { lat, lon, accuracy } = state.fix;
@@ -679,7 +688,7 @@ function renderGpsCard() {
   } else if (state.gps === "denied") {
     icon = ICONS.noLocation;
     main = "Location unavailable";
-    sub = "Allow location for this page in your phone's Settings.";
+    sub = "Allow location in your phone's Settings.";
   } else {
     icon = ICONS.searching;
     main = "Finding your location…";
@@ -695,13 +704,51 @@ function setFollowing(on) {
   state.following = on;
   const btn = $('[data-action="follow"]');
   btn.setAttribute("aria-pressed", String(on));
-  btn.setAttribute("aria-label", state.compass ? "Compass on: tap for north up"
+  btn.setAttribute("aria-label", state.gps === "off" ? "Location is off: tap to turn it on"
+    : state.gps === "denied" ? "Location is blocked: tap for how to allow it"
+    : state.compass ? "Compass on: tap for north up"
     : on ? "Following you: tap to turn the map with the compass" : "Follow my location");
+}
+
+// The location button shows when location is off: a grey slashed target when you turned
+// it off in ⋯ (item 20), the same slash in the warning color when the phone's Settings
+// block it (item 21).
+function updateGpsButton() {
+  const btn = $('[data-action="follow"]');
+  btn.classList.toggle("is-off", state.gps === "off" || state.gps === "denied");
+  btn.classList.toggle("is-blocked", state.gps === "denied");
+  setFollowing(state.following);   // updates the button's label
+}
+
+// Item 20: turning location off stops GPS (saves battery) and takes away the blue dot, its
+// card and compass mode. It stays off, across maps and app opens, until turned on in ⋯ or
+// with a tap on the location button.
+function setLocationOff(off) {
+  state.locationOff = off;
+  Settings.set("locationOff", off ? "1" : "0");
+  if (off) {
+    if (state.compass) setCompass(false, "location off");
+    setFollowing(false);
+    stopGps();
+    if (gpsMarker) { gpsMarker.remove(); gpsMarker = null; }
+    state.fix = null;
+    state.gps = "off";
+    renderGpsCard();
+  } else {
+    state.gps = "idle";
+    startGps();
+  }
 }
 
 // The location button: first tap follows you (north up), second tap also turns the map
 // with the compass, third tap goes back to north up. Dragging the map stops both.
 function onFollow() {
+  if (state.locationOff) {
+    setLocationOff(false);
+    setFollowing(true);
+    toast("Location is on. Finding your location…");
+    return;
+  }
   if (state.following && !state.compass) return startCompassMode();
   if (state.compass) {
     setCompass(false, "location button");
@@ -709,7 +756,7 @@ function onFollow() {
     return;
   }
   if (state.gps === "denied") {
-    toast("Location is off. Allow location for this page in your phone's Settings.", 5000);
+    toast("Location is blocked. Allow location for this page in your phone's Settings.", 5000);
     return;
   }
   setFollowing(true);
@@ -1245,6 +1292,10 @@ function openMore() {
         ${ICONS.flag}<span class="menu-item-text"><b>Your waypoints</b><span>On this map, saved on this phone</span></span>
         <span class="menu-count">${count}</span>
       </button>
+      <button type="button" class="menu-item" role="switch" aria-checked="${!state.locationOff}" data-action="toggle-location">
+        ${ICONS.location}<span class="menu-item-text"><b>Location</b><span>Your blue dot. Off stops GPS to save battery.</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
       <button type="button" class="menu-item" role="switch" aria-checked="${state.aligning}" data-action="toggle-align">
         ${ICONS.layers}<span class="menu-item-text"><b>Check alignment</b><span>Lays OpenStreetMap under the map to check it lines up. Needs a signal.</span></span>
         <span class="switch" aria-hidden="true"></span>
@@ -1372,7 +1423,7 @@ const actions = {
   "follow": onFollow,
   "add-here": () => {
     if (state.fix) return startAdd({ lat: state.fix.lat, lng: state.fix.lon }, "gps");
-    toast(state.gps === "denied"
+    toast(state.gps === "denied" || state.gps === "off"
       ? "Location is off. Press and hold the map to add a waypoint anywhere."
       : "Still finding your location. You can also press and hold the map to add a waypoint anywhere.", 5000);
   },
@@ -1418,6 +1469,11 @@ const actions = {
     setFollowing(false);
     map.jumpTo({ center: [w.lon, w.lat], zoom: Math.max(map.getZoom(), 15) });
     openWaypoint(w.id);
+  },
+  "toggle-location": (el) => {
+    setLocationOff(!state.locationOff);
+    el.setAttribute("aria-checked", String(!state.locationOff));
+    toast(state.locationOff ? "Location is off. Tap the location button to turn it back on." : "Location is on.");
   },
   "toggle-align": (el) => {
     setAlignment(!state.aligning);
@@ -1502,7 +1558,7 @@ function renderTestReadout() {
   const deg = (v) => (typeof v === "number" ? `${Math.round(norm360(v))}°` : "–");
   const ago = compass.stopAt ? ` (${Math.round((now - compass.stopAt) / 1000)} s ago)` : "";
   $("#test-readout").textContent = [
-    `compass  ${state.compass ? "ON" : "off"}    follow ${state.following ? "on" : "off"}`,
+    `compass  ${state.compass ? "ON" : "off"}    follow ${state.following ? "on" : "off"}    gps ${state.gps}`,
     `readings ${compass.listening ? compass.rate + " a second" : "not listening"}`,
     `heading  ${deg(compass.raw)}   smooth ${deg(compass.smooth)}`,
     `map      ${map ? deg(map.getBearing()) : "–"}   fingers ${fingersDown}`,
