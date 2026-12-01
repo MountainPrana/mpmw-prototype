@@ -71,6 +71,29 @@ a { color: var(--primary); }
 .wordmark-btn:active { opacity: 0.6; }
 .wordmark-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .wordmark-lg span { font-size: 30px; line-height: 32px; letter-spacing: -0.01em; }
+/* The home button (item 40): the wordmark with a small chevron, on Welcome, About Haiku and
+   the User's Manual (on My maps the wordmark opens the Haiku menu instead). The chevron hangs
+   in the page margin (--gutter), so the wordmark stays exactly where it was; it is thinner
+   and softer than the bars, so it reads as "back home" and not as part of the logo. The
+   button reaches to the screen edge, so it's an easy tap. */
+.home-btn {
+  --gutter: 20px; --chev-w: 9px; --chev-h: 15px; --chev-gap: 6px;
+  position: relative; align-self: flex-start; display: flex; align-items: center;
+  min-height: var(--touch-target);
+  margin: -8px -10px -8px calc(-1 * var(--gutter));
+  padding: 8px 10px 8px var(--gutter);
+  border: 0; border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-btn-lg { --gutter: 28px; --chev-w: 10px; --chev-h: 18px; --chev-gap: 7px; }
+.home-chev {
+  position: absolute; top: 50%; left: calc(var(--gutter) - var(--chev-gap) - var(--chev-w));
+  width: var(--chev-w); height: var(--chev-h); margin-top: calc(var(--chev-h) / -2);
+  fill: none; stroke: var(--brand-ink-soft); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.home-btn:active { opacity: 0.6; }
+.home-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 .contour-art { position: absolute; fill: none; stroke: var(--contour); pointer-events: none; }
 
@@ -372,6 +395,8 @@ a { color: var(--primary); }
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 .sheet-grip { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line); flex: none; }
+/* Swiping a sheet down to close it (item 39): while it's dragged, no text gets selected. */
+.sheet.is-dragging { user-select: none; -webkit-user-select: none; }
 .sheet-head { display: flex; align-items: flex-start; gap: 12px; }
 .sheet-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sheet-title { margin: 0; font-family: var(--font-condensed); font-size: 28px; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
@@ -460,8 +485,18 @@ a { color: var(--primary); }
   position: relative; max-width: 560px; margin: 0 auto;
   padding: calc(var(--safe-top) + 8px) 20px 26px; display: flex; flex-direction: column; gap: 12px;
 }
-.page-back { align-self: flex-start; margin-left: -14px; padding: 0 12px 0 6px; gap: 2px; font-size: 17px; }
-.page-back:active { opacity: 0.6; }
+/* Long pages: a slim bar with the home button slides in at the top once the header's own
+   has scrolled away (item 40). Its wordmark lands where the header's was. */
+.page-bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  padding-top: var(--safe-top); background: var(--surface-brand); color: var(--ink);
+  box-shadow: 0 1px 0 var(--line), 0 6px 14px rgba(30,33,48,0.10);   /* granite-ink at 10% */
+  transform: translateY(-100%); visibility: hidden;
+  transition: transform 0.18s ease-out, visibility 0s linear 0.18s;
+}
+.page.is-scrolled .page-bar { transform: none; visibility: visible; transition: transform 0.18s ease-out; }
+.page-bar-inner { max-width: 560px; margin: 0 auto; padding: 8px 20px; display: flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .page-bar, .page.is-scrolled .page-bar { transition: none; } }
 .page-brand { display: flex; flex-direction: column; gap: 3px; }
 .page-brand .stamp { font-size: 12px; }
 .page-title { font-size: 40px; line-height: 1; margin-top: 2px; }
@@ -487,7 +522,6 @@ a { color: var(--primary); }
 }
 .page-section { display: flex; flex-direction: column; gap: 12px; }
 .page-section h2 { margin: 0; }
-.page-done { margin-top: -6px; }
 
 /* QR code: on screen only in the #share view (shown to someone in person); always on paper */
 .qr-card {
@@ -600,7 +634,8 @@ a { color: var(--primary); }
   .view.is-active { display: block !important; position: static; }
   .page-scroll { overflow: visible; }
   .page { background: none; }
-  .page-back, .page-done, .manual-toc { display: none !important; }
+  .manual-toc, .page-bar, .home-chev { display: none !important; }
+  .home-btn { margin: 0; padding: 0; min-height: 0; }
   .manual .page-sticker { display: none; }
   .page-header, .story, .feature-list li, .steps li, .checks li, .trouble dd, .feedback-card { break-inside: avoid; }
   .page-header { border-radius: 14px; }

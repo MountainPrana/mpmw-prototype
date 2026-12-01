@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.6.0";
+const APP_VERSION = "0.7.0";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -114,6 +114,7 @@ const state = {
   aligning: false,
   sheet: null,       // what the bottom sheet shows: add | waypoint | more | list | info | confirm
   draft: null,       // the waypoint being added or edited
+  draftStart: null,  // the form as it opened, to tell whether closing it loses anything (item 39)
   selectedId: null,  // waypoint whose popup is open
   storageOk: true
 };
@@ -153,8 +154,8 @@ function route() {
     return go("#maps", true);
   }
   if (hash === "#welcome") {
-    // Welcome shows by itself on first open; opened again from the Haiku menu, it has a
-    // way back to My maps instead of the first-open buttons.
+    // Welcome shows by itself on first open; opened again from the Haiku menu, it shows
+    // How to use Haiku instead of the first-open buttons (its wordmark goes home, item 40).
     const again = Settings.get("welcomed") === "1";
     for (const el of document.querySelectorAll("[data-revisit]")) el.hidden = !again;
     for (const el of document.querySelectorAll("[data-first-open]")) el.hidden = again;
@@ -184,6 +185,7 @@ window.addEventListener("hashchange", route);
 function showPage(name) {
   showView(name);
   $(`#view-${name} .page-scroll`).scrollTop = 0;
+  $(`#view-${name}`).classList.remove("is-scrolled");
 }
 
 function backToMaps() {
@@ -1051,6 +1053,7 @@ function closeSheet() {
   revokePhotoUrls();
   if (draftMarker) { draftMarker.remove(); draftMarker = null; }
   state.draft = null;
+  state.draftStart = null;
   if (state.selectedId) markSelected(null);
   if (printedRing) markPrinted(null);
 }
@@ -1059,7 +1062,7 @@ let photoUrls = [];
 function photoUrl(blob) { const u = URL.createObjectURL(blob); photoUrls.push(u); return u; }
 function revokePhotoUrls() { photoUrls.forEach((u) => URL.revokeObjectURL(u)); photoUrls = []; }
 
-function sheetHead(title, sub, { icon = "", closeAction = "close-sheet", closeLabel = "Close" } = {}) {
+function sheetHead(title, sub, { icon = "", closeAction = "close-sheet", closeLabel = "Close", closeId = "" } = {}) {
   return `<div class="sheet-grip" aria-hidden="true"></div>
     <div class="sheet-head">
       ${icon}
@@ -1067,7 +1070,7 @@ function sheetHead(title, sub, { icon = "", closeAction = "close-sheet", closeLa
         <h2 class="sheet-title">${esc(title)}</h2>
         ${sub ? `<p class="sheet-sub">${esc(sub)}</p>` : ""}
       </div>
-      <button type="button" class="icon-btn" data-action="${closeAction}" aria-label="${closeLabel}">${ICONS.close}</button>
+      <button type="button" class="icon-btn" data-action="${closeAction}"${closeId ? ` data-id="${esc(closeId)}"` : ""} aria-label="${closeLabel}">${ICONS.close}</button>
     </div>`;
 }
 
@@ -1099,6 +1102,7 @@ function startAdd(lngLat, source) {
       id: null, type: SYMBOLS.some((s) => s.type === lastType) ? lastType : "campsite",
       name: "", description: "", link: "", showLink: false, photos: [], lat, lon, source
     };
+    state.draftStart = draftKey(state.draft);
   }
   renderAddSheet();
   drawDraftMarker();
@@ -1110,6 +1114,7 @@ function startEdit(id) {
   if (!w) return;
   closeSheet();
   state.draft = { ...w, photos: [...(w.photos || [])], showLink: !!w.link, source: "saved" };
+  state.draftStart = draftKey(state.draft);
   renderAddSheet();
   revealAboveSheet([w.lon, w.lat]);
 }
@@ -1123,6 +1128,28 @@ function drawDraftMarker() {
     : symbolSvg(d.type, { size: 28, fill: cssVar("--map-yours"), edge: cssVar("--map-edge") });
   if (draftMarker) draftMarker.remove();
   draftMarker = new maplibregl.Marker({ element: el }).setLngLat([d.lon, d.lat]).addTo(map);
+}
+
+// What the form holds, to tell whether closing it would throw something away (item 39).
+// Moving a new waypoint's spot doesn't count; the symbol, the words and the photos do.
+function draftKey(d) {
+  return JSON.stringify([d.type, d.name.trim(), d.description.trim(), (d.link || "").trim(),
+    d.photos.map((p) => p.size || 0)]);
+}
+
+function isDraftDirty() {
+  syncDraftFromForm();
+  return !!state.draft && draftKey(state.draft) !== state.draftStart;
+}
+
+// The form's X (and swiping it down): closes at once if nothing changed, otherwise asks.
+function cancelDraft() {
+  const d = state.draft;
+  if (!d || !isDraftDirty()) return closeSheet();
+  const what = d.type === "existing" ? "note" : "waypoint";
+  confirmSheet(d.id ? "Discard your changes?" : `Discard this ${what}?`,
+    d.id ? `Your changes to this ${what} won't be saved.` : "What you've entered here won't be saved.",
+    "Discard", "discard-draft", "", "keep-editing", "Keep editing");
 }
 
 function syncDraftFromForm() {
@@ -1271,12 +1298,13 @@ function openWaypoint(id) {
 }
 
 // "Keep it" goes back to where the question came from (noAction), not all the way out.
-function confirmSheet(title, text, yesLabel, yesAction, id = "", noAction = "close-sheet") {
+// The X, and swiping the sheet down, do what the Keep button does (item 39).
+function confirmSheet(title, text, yesLabel, yesAction, id = "", noAction = "close-sheet", noLabel = "Keep it") {
   openSheet("confirm", `
-    ${sheetHead(title, "")}
+    ${sheetHead(title, "", { closeAction: noAction, closeLabel: noLabel, closeId: id })}
     <p class="sheet-text">${esc(text)}</p>
     <div class="btn-row">
-      <button type="button" class="btn btn-outline" data-action="${noAction}" data-id="${esc(id)}">Keep it</button>
+      <button type="button" class="btn btn-outline" data-action="${noAction}" data-id="${esc(id)}">${esc(noLabel)}</button>
       <button type="button" class="btn btn-danger-fill" data-action="${yesAction}" data-id="${esc(id)}">${esc(yesLabel)}</button>
     </div>`);
 }
@@ -1635,6 +1663,8 @@ function closeAppMenu() {
 const actions = {
   // Welcome shows once, so My maps replaces it (back doesn't return to it).
   "welcome-done": () => { Settings.set("welcomed", "1"); go("#maps", true); },
+  // Welcome's wordmark is the home button (item 40): on first open it does what Open my maps does.
+  "welcome-home": () => (Settings.get("welcomed") === "1" ? backToMaps() : actions["welcome-done"]()),
   "welcome-import": () => { Settings.set("welcomed", "1"); go("#maps", true); $("#file-map").click(); },
   "import": () => $("#file-map").click(),
   "hide-install-hint": () => { Settings.set("installHintHidden", "1"); $("#install-hint").hidden = true; },
@@ -1666,7 +1696,9 @@ const actions = {
   "tip-ok": () => { Settings.set("tipSeen", "1"); $("#tip").hidden = true; },
   "more": () => (state.sheet === "more" ? closeSheet() : openMore()),
   "close-sheet": closeSheet,
-  "cancel-add": closeSheet,
+  "cancel-add": cancelDraft,
+  "discard-draft": closeSheet,
+  "keep-editing": () => { revokePhotoUrls(); renderAddSheet(); },
   "pick-symbol": (el) => {
     syncDraftFromForm();
     state.draft.type = el.dataset.type;
@@ -1739,9 +1771,123 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (state.sheet) closeSheet();
+  if (state.sheet) pressSheetClose($("#sheet"));
   closeAppMenu();
 });
+
+// ---------------------------------------------------------------- swipe a sheet down to close it (item 39)
+//
+// Drag a sheet down by its grabber or title, or from anywhere once its contents are scrolled
+// to the top. Let go past about a third of its height, or with a quick flick, and it slides
+// away and presses its own close control, so every way out behaves alike (an unsaved waypoint
+// asks first; a confirm sheet goes back like Keep it). Otherwise it springs back. Sideways
+// drags, text fields and scrolling inside the sheet are left alone.
+
+const SWIPE_CLOSE_SHARE = 0.3;   // share of the sheet's height to drag past
+const SWIPE_FLICK_SPEED = 0.5;   // px per ms: a flick this quick closes from a short drag
+const SWIPE_FLICK_MIN_PX = 24;
+const SWIPE_DECIDE_PX = 8;       // movement before telling a drag down from a tap or a scroll
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// The sheet's own way out: the X in its head (a confirm sheet's X goes back like Keep it).
+function pressSheetClose(sheet) {
+  const el = sheet.querySelector(".sheet-head [data-action]");
+  if (el && actions[el.dataset.action]) actions[el.dataset.action](el);
+  else if (sheet.id === "app-sheet") closeAppMenu();
+  else closeSheet();
+}
+
+function slideSheet(sheet, close) {
+  const reset = () => {
+    sheet.classList.remove("is-dragging");
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+  };
+  if (!close) {
+    if (reduceMotion.matches) return reset();
+    sheet.style.transition = "transform 0.2s ease-out";
+    sheet.style.transform = "";
+    return setTimeout(reset, 220);
+  }
+  const finish = () => {
+    reset();
+    pressSheetClose(sheet);
+    // Still open (it asked first, or went back a step): let the new content slide in.
+    if (!sheet.hidden) { sheet.style.animation = "none"; void sheet.offsetWidth; sheet.style.animation = ""; }
+  };
+  if (reduceMotion.matches) return finish();
+  sheet.style.transition = "transform 0.16s ease-in";
+  sheet.style.transform = `translateY(${sheet.offsetHeight + 40}px)`;
+  setTimeout(finish, 170);
+}
+
+function setupSwipeToClose(sheet) {
+  let g = null;   // the gesture under way: start, whether it's a drag yet, speed
+  function begin(x, y, target) {
+    if (sheet.hidden || g) return;
+    if (target.closest("input, textarea, select")) return;
+    const onHead = !!target.closest(".sheet-grip, .sheet-head");
+    if (!onHead && sheet.scrollTop > 0) return;   // mid-scroll: the drag scrolls the sheet
+    g = { x, y, dragging: false, lastY: y, lastT: performance.now(), speed: 0 };
+  }
+  function move(x, y, e) {
+    if (!g) return;
+    const dx = x - g.x, dy = y - g.y;
+    if (!g.dragging) {
+      if (Math.abs(dx) < SWIPE_DECIDE_PX && Math.abs(dy) < SWIPE_DECIDE_PX) return;
+      if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { g = null; return; }   // up or sideways
+      g.dragging = true;
+      sheet.classList.add("is-dragging");
+    }
+    if (e.cancelable) e.preventDefault();
+    const now = performance.now();
+    g.speed = (y - g.lastY) / Math.max(1, now - g.lastT);
+    g.lastY = y; g.lastT = now;
+    sheet.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  }
+  function end(y) {
+    if (!g) return;
+    const { dragging } = g, dy = y - g.y;
+    // A finger that paused before lifting isn't a flick, however fast it moved before.
+    const speed = performance.now() - g.lastT > 80 ? 0 : g.speed;
+    g = null;
+    if (!dragging) return;
+    swallowClickUntil = Date.now() + 350;   // lifting the finger doesn't press a button
+    slideSheet(sheet, dy > sheet.offsetHeight * SWIPE_CLOSE_SHARE ||
+      (speed > SWIPE_FLICK_SPEED && dy > SWIPE_FLICK_MIN_PX));
+  }
+  sheet.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 1) begin(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    else if (g && g.dragging) { g = null; slideSheet(sheet, false); }
+    else g = null;
+  }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => {
+    if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e);
+  }, { passive: false });
+  sheet.addEventListener("touchend", (e) => end(e.changedTouches[0].clientY));
+  sheet.addEventListener("touchcancel", () => { if (g && g.dragging) slideSheet(sheet, false); g = null; });
+  // A mouse drag works too, for trying it on a computer.
+  sheet.addEventListener("mousedown", (e) => { if (e.button === 0) begin(e.clientX, e.clientY, e.target); });
+  window.addEventListener("mousemove", (e) => move(e.clientX, e.clientY, e));
+  window.addEventListener("mouseup", (e) => end(e.clientY));
+}
+
+setupSwipeToClose($("#sheet"));
+setupSwipeToClose($("#app-sheet"));
+
+// ---------------------------------------------------------------- home bar on long pages (item 40)
+//
+// About Haiku and the User's Manual: once the header's home button scrolls away, a slim bar
+// with the same button slides in at the top, so going home is always one tap.
+
+const PAGE_BAR_AFTER_PX = 28;
+for (const page of document.querySelectorAll(".view.page")) {
+  const scroller = page.querySelector(".page-scroll");
+  if (!scroller || !page.querySelector(".page-bar")) continue;
+  scroller.addEventListener("scroll", () => {
+    page.classList.toggle("is-scrolled", scroller.scrollTop > PAGE_BAR_AFTER_PX);
+  }, { passive: true });
+}
 
 $("#file-map").addEventListener("change", (e) => {
   const file = e.target.files[0];

@@ -52,10 +52,14 @@
   <svg class="contour-art welcome-contours" viewBox="0 0 160 140" aria-hidden="true"><use href="#contours"/></svg>
   <div class="welcome-top">
     <div class="welcome-brand">
-      <div class="wordmark wordmark-lg">
-        <svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
-        <span>Haiku</span>
-      </div>
+      <!-- The wordmark is the home button (item 40): it goes to My maps -->
+      <button type="button" class="home-btn home-btn-lg" data-action="welcome-home" aria-label="Home: My maps">
+        <svg class="home-chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>
+        <span class="wordmark wordmark-lg">
+          <svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+          <span>Haiku</span>
+        </span>
+      </button>
       <span class="stamp">by MountainPrana Map Works</span>
     </div>
     <div class="welcome-hero">
@@ -78,7 +82,7 @@
       </li>
       <li>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
-        Tap a printed symbol for its details.
+        Tap a waypoint on the map for its details.
       </li>
       <li>
         <svg class="yours-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h11l-2.5 4 2.5 4H6"/></svg>
@@ -86,8 +90,11 @@
       </li>
     </ul>
     <div class="welcome-actions">
-      <!-- Shown when Welcome is opened again from the Haiku menu -->
-      <button type="button" class="btn btn-primary btn-block" data-action="page-back" data-revisit hidden>Back to my maps</button>
+      <!-- Shown when Welcome is opened again from the Haiku menu (its wordmark goes home) -->
+      <button type="button" class="btn btn-outline btn-block" data-action="manual" data-revisit hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></svg>
+        How to use Haiku
+      </button>
       <button type="button" class="btn btn-primary btn-block" data-action="welcome-done" data-first-open>Open my maps</button>
       <button type="button" class="btn btn-outline btn-block" data-action="welcome-import" data-first-open>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="M9 14h6"/></svg>
@@ -166,19 +173,31 @@
      https://mountainprana.github.io/mpmw-prototype/#share on a computer, then File > Print.
      The trail name stories are Tim's (0.4.1); the haiku is item 33. -->
 <section id="view-about" class="view page about" aria-label="About Haiku">
+  <!-- Slides in once the header's home button has scrolled away (item 40) -->
+  <div class="page-bar">
+    <div class="page-bar-inner">
+      <button type="button" class="home-btn" data-action="page-back" aria-label="Home: My maps">
+        <svg class="home-chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>
+        <span class="wordmark">
+          <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+          <span>Haiku</span>
+        </span>
+      </button>
+    </div>
+  </div>
   <div class="page-scroll">
     <header class="page-header">
       <svg class="contour-art page-contours" viewBox="0 0 160 140" aria-hidden="true"><use href="#contours"/></svg>
       <div class="page-header-inner">
-        <button type="button" class="btn page-back" data-action="page-back">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-          My maps
-        </button>
         <div class="page-brand">
-          <div class="wordmark">
-            <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
-            <span>Haiku</span>
-          </div>
+          <!-- The wordmark is the home button (item 40): it goes to My maps -->
+          <button type="button" class="home-btn" data-action="page-back" aria-label="Home: My maps">
+            <svg class="home-chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>
+            <span class="wordmark">
+              <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+              <span>Haiku</span>
+            </span>
+          </button>
           <span class="stamp">by MountainPrana Map Works</span>
         </div>
         <h1 class="display page-title">Help me test Haiku</h1>
@@ -286,7 +305,6 @@
         Type: Barlow (SIL Open Font License). Compass correction: NOAA World Magnetic Model
         2025, via magvar (MIT license). Check alignment: © OpenStreetMap contributors.</span>
       </p>
-      <button type="button" class="btn btn-primary btn-block page-done" data-action="page-back">Back to my maps</button>
     </div>
   </div>
 </section>
@@ -295,19 +313,31 @@
      The beta parts of the User Manual doc (https://claude.ai/artifact/F5LEEHwqm6qnMhBcPLQrg8),
      kept in the app so it works with no signal. When a feature ships, update both. -->
 <section id="view-manual" class="view page manual" aria-label="User's Manual">
+  <!-- Slides in once the header's home button has scrolled away (item 40) -->
+  <div class="page-bar">
+    <div class="page-bar-inner">
+      <button type="button" class="home-btn" data-action="page-back" aria-label="Home: My maps">
+        <svg class="home-chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>
+        <span class="wordmark">
+          <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+          <span>Haiku</span>
+        </span>
+      </button>
+    </div>
+  </div>
   <div class="page-scroll">
     <header class="page-header">
       <svg class="contour-art page-contours" viewBox="0 0 160 140" aria-hidden="true"><use href="#contours"/></svg>
       <div class="page-header-inner">
-        <button type="button" class="btn page-back" data-action="page-back">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-          My maps
-        </button>
         <div class="page-brand">
-          <div class="wordmark">
-            <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
-            <span>Haiku</span>
-          </div>
+          <!-- The wordmark is the home button (item 40): it goes to My maps -->
+          <button type="button" class="home-btn" data-action="page-back" aria-label="Home: My maps">
+            <svg class="home-chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>
+            <span class="wordmark">
+              <svg width="25" height="20" viewBox="0 0 30 24" aria-hidden="true"><use href="#mark"/></svg>
+              <span>Haiku</span>
+            </span>
+          </button>
           <span class="stamp" id="manual-version">User's Manual</span>
         </div>
         <h1 class="display page-title">User's Manual</h1>
@@ -355,6 +385,7 @@
           <li><b>Location off:</b> in ⋯, the Location switch stops GPS to save battery. The blue dot and its card go away, and the target button turns grey with a slash. Location stays off, even after you close Haiku, until you switch it on again or tap the target button. An amber slash means your phone's Settings block location for Haiku.</li>
           <li><b>Printed waypoints:</b> on maps that carry them (the Lander town map, for now), tap a number or symbol printed on the map for its details. <b>Add your note</b> puts your own note on it, shown as an orange ring.</li>
           <li><b>⋯</b> has Your waypoints (the ones on this map), Location, Check alignment (lays OpenStreetMap under the map; needs a signal), Map info, and Remove from this phone.</li>
+          <li><b>Close a panel:</b> swipe it down, or tap its ✕. If you've typed something into a new or edited waypoint, Haiku asks before throwing it away.</li>
           <li><b>No signal needed.</b> GPS works without cell service, so airplane mode saves battery and still shows where you are.</li>
         </ul>
       </section>
@@ -374,7 +405,8 @@
         <h2>Day, Night and the menu</h2>
         <ul class="manual-list">
           <li>Haiku follows your phone's light or dark mode. The map itself is never recolored.</li>
-          <li>On My maps, tap <b>Haiku</b> at the top for the menu: Welcome, About Haiku (the story, version and credits), this manual, and Export your waypoints.</li>
+          <li>On My maps, tap <b>Haiku</b> at the top for the menu: Welcome, About Haiku (the story, version and credits), this manual, and Export your waypoints. Swipe it down, or tap outside it, to close it.</li>
+          <li><b>Going home:</b> on Welcome, About Haiku and this manual, tap <b>‹ Haiku</b> at the top to go back to My maps. On long pages it stays at the top as you scroll.</li>
         </ul>
       </section>
 
@@ -405,7 +437,6 @@
         </ul>
       </section>
 
-      <button type="button" class="btn btn-primary btn-block page-done" data-action="page-back">Back to my maps</button>
     </div>
   </div>
 </section>
