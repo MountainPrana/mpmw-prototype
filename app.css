@@ -266,6 +266,23 @@ a { color: var(--primary); }
   font-family: var(--font-condensed); font-size: 21px; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* Map sets (item 46): "Sheet 3 of 25" under the title, with arrows to step between sheets. */
+.set-nav {
+  position: absolute; left: 50%; top: calc(var(--safe-top) + 62px); z-index: 3; transform: translateX(-50%);
+  height: 40px; padding: 0; border-radius: 20px; background: var(--float-bg); box-shadow: var(--shadow-float);
+  display: flex; align-items: center;
+}
+.set-nav-btn {
+  width: var(--touch-target); height: 40px; padding: 0; border: 0; border-radius: 20px;
+  background: none; color: var(--ink); display: flex; align-items: center; justify-content: center;
+}
+.set-nav-btn:active { background: var(--surface-tint); }
+.set-nav-btn:disabled { color: var(--ink); opacity: 0.25; }
+.set-nav-label {
+  font-family: var(--font-condensed); font-size: 17px; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mapview.has-set-nav .tip { top: calc(var(--safe-top) + 112px); }
 .tip {
   position: absolute; left: 16px; right: 16px; top: calc(var(--safe-top) + 66px); z-index: 3;
   max-width: 520px; margin: 0 auto; padding: 10px 10px 10px 16px; border-radius: var(--radius-lg);

@@ -14,7 +14,7 @@
 
 "use strict";
 
-const APP_VERSION = "0.8.1";
+const APP_VERSION = "0.9.0";
 
 // The Map Store shows in the Haiku menu once the website exists: put its address here.
 const MAP_STORE_URL = "";
@@ -200,28 +200,43 @@ let thumbUrls = [];
 function renderMaps() {
   thumbUrls.forEach((u) => URL.revokeObjectURL(u));
   thumbUrls = [];
-  const card = (m) => {
+  // One card per map, and one per map set (its sheets, item 46).
+  const card = ({ m, title, sheets }) => {
     let thumb = '<span class="map-thumb" aria-hidden="true"></span>';
     if (m.thumb) {
       const url = URL.createObjectURL(m.thumb);
       thumbUrls.push(url);
       thumb = `<img class="map-thumb" src="${url}" alt="">`;
     }
-    const meta = [m.region, fmtSize(m.size)].filter(Boolean).join(" · ");
-    const badge = m.saved ? '<span class="badge badge-offline">Offline ready</span>'
-      : m.url ? '<span class="badge badge-warn">Test file</span>'
-      : '<span class="badge badge-warn">Not saved on this phone</span>';
+    const size = sheets.reduce((sum, x) => sum + (x.size || 0), 0);
+    const count = m.set ? Math.max(m.set.count, sheets.length) : 1;
+    const meta = [m.region, m.set && `${count} sheets`, fmtSize(size)].filter(Boolean).join(" · ");
+    const badge = sheets.some((x) => x.url) ? '<span class="badge badge-warn">Test file</span>'
+      : !sheets.every((x) => x.saved) ? '<span class="badge badge-warn">Not saved on this phone</span>'
+      : sheets.length < count ? `<span class="badge badge-warn">${sheets.length} of ${count} sheets on this phone</span>`
+      : '<span class="badge badge-offline">Offline ready</span>';
     return `<button type="button" class="map-card" data-action="open-map" data-id="${esc(m.id)}">
       ${thumb}
       <span class="map-card-text">
-        <span class="map-card-title">${esc(m.title)}</span>
+        <span class="map-card-title">${esc(title)}</span>
         ${meta ? `<span class="map-card-meta">${esc(meta)}</span>` : ""}
         ${badge}
       </span>${ICONS.chevron}</button>`;
   };
-  const sorted = [...state.maps].sort((a, b) => a.title.localeCompare(b.title));
-  const mpmw = sorted.filter((m) => m.publisher === "mpmw");
-  const own = sorted.filter((m) => m.publisher !== "mpmw");
+  const entries = [];
+  const sets = new Map();
+  for (const m of state.maps) {
+    if (!m.set) { entries.push({ m, title: m.title, sheets: [m] }); continue; }
+    if (!sets.has(m.set.id)) sets.set(m.set.id, []);
+    sets.get(m.set.id).push(m);
+  }
+  for (const sheets of sets.values()) {
+    sheets.sort((a, b) => a.set.sheet - b.set.sheet);
+    entries.push({ m: sheets[0], title: mapTitle(sheets[0]), sheets });
+  }
+  const sorted = entries.sort((a, b) => a.title.localeCompare(b.title));
+  const mpmw = sorted.filter((x) => x.m.publisher === "mpmw");
+  const own = sorted.filter((x) => x.m.publisher !== "mpmw");
   $("#mpmw-section").hidden = mpmw.length === 0;
   $("#mpmw-list").innerHTML = mpmw.map(card).join("");
   $("#own-list").innerHTML = own.map(card).join("");
@@ -256,18 +271,38 @@ function readMapInfo(meta, fileName) {
   const name = meta && typeof meta.name === "string" && meta.name !== "map" ? meta.name : "";
   if (m && m.id) {
     return { id: "mpmw-" + m.id, title: m.title || name || base, region: m.region || "",
-      version: m.version || "", publisher: "mpmw", printed: readPrinted(m) };
+      version: m.version || "", publisher: "mpmw", printed: readPrinted(m),
+      set: readSet(m), frame: readFrame(m) };
   }
-  return { id: null, title: name || base, region: "", version: "", publisher: null, printed: [] };
+  return { id: null, title: name || base, region: "", version: "", publisher: null, printed: [],
+    set: null, frame: null };
 }
 
-async function openMapFile(file) {
-  if (!file) return;
+// A sheet of a map set (item 46): which set, and which sheet of how many.
+function readSet(m) {
+  const s = m.set;
+  if (!s || typeof s !== "object" || !s.id || !(Number(s.sheet) >= 1)) return null;
+  const sheet = Number(s.sheet), count = Number(s.count);
+  return { id: String(s.id), title: String(s.title || ""), sheet, count: count >= sheet ? count : sheet };
+}
+
+// The corners of the map frame on the printed page, as [lon, lat] pairs (the page around it
+// holds the legend and the profile).
+function readFrame(m) {
+  const f = m.frame;
+  if (!Array.isArray(f) || f.length < 3) return null;
+  const pts = f.map((p) => (Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [NaN, NaN]));
+  return pts.every(([x, y]) => isFinite(x) && isFinite(y)) ? pts : null;
+}
+
+// Reads a map file into a map record, or explains (in a toast) why it can't. quiet: no
+// "Opening map…" toast, for several files at once.
+async function readMapFile(file, quiet = false) {
   if (/\.(tiff?|pdf)$/i.test(file.name)) {
     toast("Haiku can't convert GeoTIFF or GeoPDF files on the phone yet. For the beta, the map needs to be a .pmtiles file.", 6000);
-    return;
+    return null;
   }
-  toast("Opening map…", 20000);
+  if (!quiet) toast("Opening map…", 20000);
   let archive, header, meta;
   try {
     archive = new pmtiles.PMTiles(blobSource(file, "check-" + newId()));
@@ -275,17 +310,17 @@ async function openMapFile(file) {
     meta = await archive.getMetadata().catch(() => ({}));
   } catch {
     toast("That file isn't a map Haiku can open. Choose a .pmtiles map file.", 5000);
-    return;
+    return null;
   }
   if (![2, 3, 4, 5].includes(header.tileType)) {
     toast("This .pmtiles file holds vector tiles. Haiku shows printed (image) maps only.", 5000);
-    return;
+    return null;
   }
   const info = readMapInfo(meta, file.name);
   const rec = {
     id: info.id || "file-" + newId(),
     title: info.title, region: info.region, version: info.version, publisher: info.publisher,
-    printed: info.printed, fileName: file.name, size: file.size,
+    printed: info.printed, set: info.set, frame: info.frame, fileName: file.name, size: file.size,
     bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
     minZoom: header.minZoom, maxZoom: header.maxZoom,
     addedAt: Date.now(), file, thumb: null, saved: false
@@ -294,55 +329,98 @@ async function openMapFile(file) {
   const same = state.maps.find((m) => (info.id ? m.id === info.id
     : m.fileName === file.name && m.size === file.size && !m.publisher));
   if (same) rec.id = same.id;
-  state.maps = state.maps.filter((m) => m.id !== rec.id).concat(rec);
   rec.thumb = await makeThumbnail(archive, header).catch(() => null);
-  Settings.set("welcomed", "1");
+  return rec;
+}
+
+function addMapRecord(rec) {
+  state.maps = state.maps.filter((m) => m.id !== rec.id).concat(rec);
   if (state.current && state.current.id === rec.id) state.current = null; // reload it
+}
+
+async function openMapFile(file) {
+  if (!file) return;
+  const rec = await readMapFile(file);
+  if (!rec) return;
+  addMapRecord(rec);
+  Settings.set("welcomed", "1");
   go("#map/" + encodeURIComponent(rec.id));
   saveMap(rec);
 }
 
-async function saveMap(rec) {
+// Several files at once: a map set's sheets (item 46), or a few maps. Each is opened and
+// saved in turn; then the first one (a set's lowest sheet) opens.
+async function openMapFiles(files) {
+  if (files.length < 2) return openMapFile(files[0]);
+  let first = null, saved = 0, skipped = 0;
+  for (const [i, file] of files.entries()) {
+    toast(`Opening map ${i + 1} of ${files.length}…`, 60000);
+    const rec = await readMapFile(file, true);
+    if (!rec) { skipped++; continue; }
+    addMapRecord(rec);
+    if (!first || (rec.set && first.set && rec.set.id === first.set.id && rec.set.sheet < first.set.sheet)) first = rec;
+    if (await saveMap(rec, true)) saved++;
+  }
+  if (!first) return;
+  Settings.set("welcomed", "1");
+  if (first.set) Settings.set("sheet:" + first.set.id, first.id);
+  go("#map/" + encodeURIComponent(first.id));
+  const opened = files.length - skipped;
+  toast(saved === opened
+    ? `Saved ${saved} maps on this phone. They work with no signal.` + (skipped ? ` ${skipped} files weren't maps Haiku can open.` : "")
+    : `Saved ${saved} of ${opened} maps on this phone (not enough space?). The others work until you close Haiku.`, 6000);
+}
+
+// Keeps the map on the phone. quiet: no toasts (several files at once). True if saved.
+async function saveMap(rec, quiet = false) {
   if (!state.storageOk) {
     toast("This browser can't save maps (private browsing?). The map works until you close Haiku.", 6000);
-    return;
+    return false;
   }
-  toast("Saving the map on this phone…", 30000);
+  if (!quiet) toast("Saving the map on this phone…", 30000);
   try {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     const { saved, ...record } = rec;
     await Store.put("maps", record);
     rec.saved = true;
-    toast("Saved on this phone. It works with no signal.");
+    if (!quiet) toast("Saved on this phone. It works with no signal.");
+    if ($("#view-maps").classList.contains("is-active")) renderMaps();
+    return true;
   } catch (err) {
     console.error(err);
-    toast("Couldn't save the map on this phone (not enough space?). It works until you close Haiku.", 6000);
+    if (!quiet) toast("Couldn't save the map on this phone (not enough space?). It works until you close Haiku.", 6000);
+    return false;
   }
 }
 
 // For testing on a computer: index.html?map=../maps/worthy-weekend/map.pmtiles opens a file
-// from the test server without saving it.
-async function openMapUrl(url) {
-  try {
-    const archive = new pmtiles.PMTiles(url);
-    const header = await archive.getHeader();
-    const meta = await archive.getMetadata().catch(() => ({}));
-    const info = readMapInfo(meta, url.split("/").pop());
-    const rec = {
-      id: "url-" + url, url, title: info.title, region: info.region, version: info.version,
-      publisher: info.publisher, printed: info.printed, fileName: url.split("/").pop(), size: 0,
-      bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
-      minZoom: header.minZoom, maxZoom: header.maxZoom, addedAt: Date.now(), saved: false,
-      thumb: await makeThumbnail(archive, header).catch(() => null)
-    };
-    state.maps = state.maps.filter((m) => m.id !== rec.id).concat(rec);
-    Settings.set("welcomed", "1");
-    go("#map/" + encodeURIComponent(rec.id), true);
-  } catch (err) {
-    console.error(err);
-    toast("Couldn't open " + url, 5000);
-    route();
+// from the test server without saving it. Repeat map= to open a map set's sheets.
+async function openMapUrls(urls) {
+  let first = null;
+  for (const url of urls) {
+    try {
+      const archive = new pmtiles.PMTiles(url);
+      const header = await archive.getHeader();
+      const meta = await archive.getMetadata().catch(() => ({}));
+      const info = readMapInfo(meta, url.split("/").pop());
+      const rec = {
+        id: "url-" + url, url, title: info.title, region: info.region, version: info.version,
+        publisher: info.publisher, printed: info.printed, set: info.set, frame: info.frame,
+        fileName: url.split("/").pop(), size: 0,
+        bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
+        minZoom: header.minZoom, maxZoom: header.maxZoom, addedAt: Date.now(), saved: false,
+        thumb: await makeThumbnail(archive, header).catch(() => null)
+      };
+      addMapRecord(rec);
+      first = first || rec;
+    } catch (err) {
+      console.error(err);
+      toast("Couldn't open " + url, 5000);
+    }
   }
+  if (!first) return route();
+  Settings.set("welcomed", "1");
+  go("#map/" + encodeURIComponent(first.id), true);
 }
 
 // A small picture of the whole page for the My maps list, drawn from the map's own tiles.
@@ -379,6 +457,132 @@ async function makeThumbnail(archive, header) {
   return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
 }
 
+// ---------------------------------------------------------------- map sets (item 46)
+//
+// A map set is an atlas: printed pages ("sheets") that cover a long route between them,
+// one .pmtiles file per sheet. Each file carries the set's id, its sheet number and the
+// corners of its map frame (tools/make-map-set.py). My maps lists the set once. The map
+// screen shows one sheet at a time, as printed, and steps to the neighboring sheet when you
+// pan or walk off the edge of the map frame, with no trip back to My maps.
+
+// Leave a sheet only once this far past its frame's edge (a share of the frame's size), so
+// walking along the edge doesn't flip back and forth between two sheets.
+const SHEET_EDGE_SHARE = 0.02;
+
+function mapTitle(rec) {
+  return (rec.set && rec.set.title) || rec.title;
+}
+
+// The sheets of rec's set that are on this phone, in order (just rec for a single map).
+function sheetsOf(rec) {
+  if (!rec) return [];
+  if (!rec.set) return [rec];
+  return state.maps.filter((m) => m.set && m.set.id === rec.set.id)
+    .sort((a, b) => a.set.sheet - b.set.sheet);
+}
+
+function frameOf(rec) {
+  if (rec.frame) return rec.frame;
+  const [w, s, e, n] = rec.bounds;
+  return [[w, n], [e, n], [e, s], [w, s]];
+}
+
+function frameCenter(rec) {
+  const f = frameOf(rec);
+  return [f.reduce((a, p) => a + p[0], 0) / f.length, f.reduce((a, p) => a + p[1], 0) / f.length];
+}
+
+// Whether a spot is inside the sheet's map frame (grown by `grow`, a share of its size).
+function inFrame(rec, lat, lon, grow = 0) {
+  const [cx, cy] = frameCenter(rec);
+  const k = 1 + 2 * grow;
+  const poly = frameOf(rec).map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// The sheet whose map frame holds a spot: the one showing if it does, else the nearest
+// other sheet of the set that does. Null if none on this phone does.
+function sheetAt(lat, lon) {
+  const cur = state.current;
+  if (!cur) return null;
+  if (inFrame(cur, lat, lon)) return cur;
+  const near = (m) => { const [x, y] = frameCenter(m); return (x - lon) ** 2 + (y - lat) ** 2; };
+  return sheetsOf(cur).filter((m) => m !== cur && inFrame(m, lat, lon))
+    .sort((a, b) => near(a) - near(b))[0] || null;
+}
+
+// Which sheet to open from My maps: the one you're standing on, else the one you last had
+// open, else the first.
+function sheetToOpen(rec) {
+  if (!rec.set) return rec;
+  const sheets = sheetsOf(rec);
+  if (state.fix) {
+    const here = sheets.find((m) => inFrame(m, state.fix.lat, state.fix.lon));
+    if (here) return here;
+  }
+  return sheets.find((m) => m.id === Settings.get("sheet:" + rec.set.id)) || sheets[0];
+}
+
+// After the map moves: if the spot in the middle of the screen (or, while following, where
+// you are) has gone past this sheet's frame and onto another sheet's, show that sheet.
+function stepSheetIfNeeded() {
+  const cur = state.current;
+  if (!cur || !cur.set) return;
+  const c = map.getCenter();
+  const [lat, lon] = state.following && state.fix ? [state.fix.lat, state.fix.lon] : [c.lat, c.lng];
+  if (inFrame(cur, lat, lon, SHEET_EDGE_SHARE)) return;
+  const next = sheetAt(lat, lon);
+  if (next && next !== cur) showSheet(next, false);
+}
+
+// Show another sheet of the set on screen. fit: show the whole page (the arrows); otherwise
+// the map stays where it is (panning or walking onto the next sheet).
+function showSheet(rec, fit) {
+  if (!rec || rec === state.current) return;
+  showPrinted(rec, true);
+  state.current = rec;
+  Settings.set("sheet:" + rec.set.id, rec.id);
+  const hash = "#map/" + encodeURIComponent(rec.id);
+  history.replaceState(null, "", hash);
+  lastHash = hash;
+  if (fit) {
+    setFollowing(false);
+    if (state.compass) setCompass(false, "changed sheet");
+    fitWhole();
+  }
+  renderWaypointMarkers();
+  renderPrintedSpots();
+  renderSetNav();
+  renderGpsCard();
+  if (state.sheet === "info") openInfo();
+}
+
+function stepSheet(dir) {
+  const cur = state.current;
+  if (!cur || !cur.set) return;
+  const sheets = sheetsOf(cur);
+  const i = sheets.indexOf(cur);
+  showSheet(sheets[i + dir], true);
+}
+
+function renderSetNav() {
+  const cur = state.current;
+  const nav = $("#set-nav");
+  nav.hidden = !(cur && cur.set);
+  $("#view-map").classList.toggle("has-set-nav", !nav.hidden);
+  if (nav.hidden) return;
+  const sheets = sheetsOf(cur);
+  const i = sheets.indexOf(cur);
+  $("#set-nav-label").textContent = `Sheet ${cur.set.sheet} of ${cur.set.count}`;
+  nav.querySelector('[data-action="sheet-prev"]').disabled = i <= 0;
+  nav.querySelector('[data-action="sheet-next"]').disabled = i >= sheets.length - 1;
+}
+
 // ---------------------------------------------------------------- the map screen
 
 let map = null;
@@ -387,6 +591,43 @@ let protocol = null;
 let gpsMarker = null;
 let draftMarker = null;
 const waypointMarkers = new Map(); // waypoint id -> MapLibre marker
+
+// The printed page is a raster layer with its own source, both named printedLayer. Stepping
+// to another sheet of a set adds the new page on top and removes the old one once the new
+// one has drawn, so the map doesn't flash empty in between.
+let printedLayer = null;
+let printedCount = 0;
+const stalePrinted = new Set();
+
+function showPrinted(rec, smooth) {
+  const archive = archiveFor(rec);
+  protocol.add(archive);
+  const id = "printed-" + (++printedCount);
+  map.addSource(id, {
+    type: "raster", tileSize: 256, bounds: rec.bounds,
+    url: "pmtiles://" + archive.source.getKey()
+  });
+  map.addLayer({ id, type: "raster", source: id,
+    paint: { "raster-resampling": "linear", "raster-fade-duration": 0,
+      "raster-opacity": state.aligning ? 0.55 : 1 } },
+    map.getLayer("printed-spots") ? "printed-spots" : undefined);
+  if (printedLayer) {
+    if (smooth) stalePrinted.add(printedLayer);
+    else removePrinted(printedLayer);
+  }
+  printedLayer = id;
+  if (smooth) map.once("idle", clearStalePrinted);
+}
+
+function removePrinted(id) {
+  if (map.getLayer(id)) map.removeLayer(id);
+  if (map.getSource(id)) map.removeSource(id);
+}
+
+function clearStalePrinted() {
+  for (const id of stalePrinted) removePrinted(id);
+  stalePrinted.clear();
+}
 
 function ensureMap() {
   if (map) return;
@@ -437,6 +678,7 @@ function ensureMap() {
   });
   map.on("dragend", () => { dragFrom = null; });
   map.on("rotate", onRotate);
+  map.on("moveend", stepSheetIfNeeded);
   map.on("zoom", () => { sizeAccuracyCircle(); sizeWaypointsForZoom(); });
   sizeWaypointsForZoom();
   map.on("click", (e) => {
@@ -462,26 +704,23 @@ async function openMap(rec) {
   if (!state.current || state.current.id !== rec.id) {
     closeSheet();
     try {
-      const archive = archiveFor(rec);
-      protocol.add(archive);
-      if (map.getLayer("printed")) map.removeLayer("printed");
-      if (map.getSource("printed")) map.removeSource("printed");
-      map.addSource("printed", {
-        type: "raster", tileSize: 256, bounds: rec.bounds,
-        url: "pmtiles://" + archive.source.getKey()
-      });
-      map.addLayer({ id: "printed", type: "raster", source: "printed",
-        paint: { "raster-resampling": "linear", "raster-fade-duration": 0 } });
+      clearStalePrinted();
+      showPrinted(rec, false);
     } catch (err) {
       console.error(err);
       toast("Couldn't open this map. Try opening its file again.", 5000);
       return go("#maps", true);
     }
     state.current = rec;
-    const [w, s, e, n] = rec.bounds;
-    // Room to move around the page, but not to lose it. Generous, because a wide page on
-    // a tall phone screen (or the other way round) needs room above and below.
-    const padX = (e - w) * 3, padY = (n - s) * 3;
+    renderSetNav();
+    if (rec.set) Settings.set("sheet:" + rec.set.id, rec.id);
+    // Room to move around the page (all the pages of a set), but not to lose it. Generous,
+    // because a wide page on a tall phone screen (or the other way round) needs room above
+    // and below.
+    const all = sheetsOf(rec).map((m) => m.bounds);
+    const w = Math.min(...all.map((b) => b[0])), s = Math.min(...all.map((b) => b[1]));
+    const e = Math.max(...all.map((b) => b[2])), n = Math.max(...all.map((b) => b[3]));
+    const padX = (rec.bounds[2] - rec.bounds[0]) * 3, padY = (rec.bounds[3] - rec.bounds[1]) * 3;
     map.setMaxBounds([[w - padX, s - padY], [e + padX, n + padY]]);
     map.setMinZoom(Math.max(0, rec.minZoom - 1));
     setAlignment(false);
@@ -491,7 +730,8 @@ async function openMap(rec) {
     renderWaypointMarkers();
     renderPrintedSpots();
   }
-  $("#map-title").textContent = rec.title;
+  $("#map-title").textContent = mapTitle(rec);
+  renderSetNav();
   renderGpsCard();
   showTipIfNeeded();
   startGps();
@@ -502,7 +742,9 @@ function fitWhole(animate = true) {
   const [w, s, e, n] = state.current.bounds;
   // Fit the page between the top bar and the location card.
   const viewH = map.getContainer().offsetHeight;
-  let top = $(".topbar").getBoundingClientRect().bottom + 8;
+  // Below the sheet chip of a map set, when it shows.
+  const nav = $("#set-nav");
+  let top = (nav.hidden ? $(".topbar") : nav).getBoundingClientRect().bottom + 8;
   let bottom = viewH - $("#gps-card").getBoundingClientRect().top + 8;
   if (top + bottom > viewH - 120) { top = 12; bottom = 12; }
   // The whole page is shown north up, the way it was printed.
@@ -528,7 +770,7 @@ function setAlignment(on) {
   state.aligning = on;
   if (!map || !map.getLayer("osm")) return;
   map.setLayoutProperty("osm", "visibility", on ? "visible" : "none");
-  if (map.getLayer("printed")) map.setPaintProperty("printed", "raster-opacity", on ? 0.55 : 1);
+  if (printedLayer && map.getLayer(printedLayer)) map.setPaintProperty(printedLayer, "raster-opacity", on ? 0.55 : 1);
   $("#osm-credit").hidden = !on;
 }
 
@@ -678,7 +920,12 @@ function renderGpsCard() {
   let icon, main, sub, warn = false;
   if (state.gps === "ok" && state.fix) {
     const { lat, lon, accuracy } = state.fix;
-    if (onCurrentMap(lat, lon)) {
+    // On a map set, where you are can be on another of its sheets (item 46).
+    const isSet = Boolean(state.current && state.current.set);
+    const sheet = isSet ? sheetAt(lat, lon) : null;
+    const where = !sheet ? "On this map"
+      : sheet === state.current ? "On this sheet" : `On sheet ${sheet.set.sheet}`;
+    if (sheet || (!isSet && onCurrentMap(lat, lon))) {
       icon = '<span class="dot"></span>';
       main = fmtCoords(lat, lon);
       // In compass mode the second line shows which way you face instead (for checking
@@ -686,11 +933,11 @@ function renderGpsCard() {
       sub = state.compass && compass.smooth !== null
         ? `±${fmtFeet(accuracy)} · Facing ${Math.round(compass.smooth) % 360}° true` +
           (compass.accuracy > 0 ? ` · compass ±${Math.round(compass.accuracy)}°` : "")
-        : `Accuracy ±${fmtFeet(accuracy)} · On this map`;
+        : `Accuracy ±${fmtFeet(accuracy)} · ${where}`;
     } else {
       warn = true;
       icon = ICONS.warning;
-      main = "You're outside this map";
+      main = isSet ? "You're outside this map set" : "You're outside this map";
       sub = `${fmtCoords(lat, lon)} · ±${fmtFeet(accuracy)}`;
     }
   } else if (state.gps === "denied") {
@@ -972,16 +1219,19 @@ function onRotate() {
 
 // ---------------------------------------------------------------- the user's waypoints on the map
 
+// The user's waypoints on the map showing: on all its sheets, for a map set (item 46).
 function waypointsOnCurrentMap() {
   if (!state.current) return [];
-  return state.waypoints.filter((w) => onCurrentMap(w.lat, w.lon));
+  const pages = sheetsOf(state.current).map((m) => m.bounds);
+  return state.waypoints.filter((w) => pages.some(([we, s, e, n]) =>
+    w.lon >= we && w.lon <= e && w.lat >= s && w.lat <= n));
 }
 
 function renderWaypointMarkers() {
   for (const marker of waypointMarkers.values()) marker.remove();
   waypointMarkers.clear();
   if (!map || !state.current) return;
-  for (const w of waypointsOnCurrentMap()) {
+  for (const w of state.waypoints.filter((x) => onCurrentMap(x.lat, x.lon))) {
     const el = document.createElement("button");
     el.type = "button";
     el.className = "wp-marker" + (w.type === "existing" ? " is-halo" : "") +
@@ -1531,7 +1781,7 @@ function exportAllWaypoints() {
 }
 
 function exportMapWaypoints() {
-  const title = state.current ? state.current.title : "This map";
+  const title = state.current ? mapTitle(state.current) : "This map";
   const safe = title.replace(/[\\/:*?"<>|]+/g, "-").trim();
   exportWaypoints(waypointsOnCurrentMap(), `Haiku waypoints: ${title}`, `Haiku waypoints ${safe} ${localDate()}.gpx`);
 }
@@ -1541,11 +1791,12 @@ function exportMapWaypoints() {
 function openMore() {
   const count = waypointsOnCurrentMap().length;
   const canRemove = state.current && !state.current.url;
+  const set = state.current.set;
   openSheet("more", `
-    ${sheetHead(state.current.title, "")}
+    ${sheetHead(mapTitle(state.current), set ? `Sheet ${set.sheet} of ${set.count}` : "")}
     <div class="menu">
       <button type="button" class="menu-item" data-action="list-waypoints">
-        ${ICONS.flag}<span class="menu-item-text"><b>Your waypoints</b><span>On this map, saved on this phone</span></span>
+        ${ICONS.flag}<span class="menu-item-text"><b>Your waypoints</b><span>On this ${set ? "map set" : "map"}, saved on this phone</span></span>
         <span class="menu-count">${count}</span>
       </button>
       <button type="button" class="menu-item" role="switch" aria-checked="${!state.locationOff}" data-action="toggle-location">
@@ -1560,7 +1811,7 @@ function openMore() {
         ${ICONS.info}<span class="menu-item-text"><b>Map info</b><span>Size, zoom range, where it's saved</span></span>
       </button>
       ${canRemove ? `<button type="button" class="menu-item is-danger" data-action="remove-map">
-        ${ICONS.remove}<span class="menu-item-text"><b>Remove from this phone</b><span>Your waypoints stay</span></span>
+        ${ICONS.remove}<span class="menu-item-text"><b>Remove from this phone</b><span>${set ? "All its sheets. " : ""}Your waypoints stay</span></span>
       </button>` : ""}
     </div>`);
 }
@@ -1579,23 +1830,27 @@ function openList() {
       ${ICONS.chevron}
     </button>`).join("");
   openSheet("list", `
-    ${sheetHead("Your waypoints", state.current.title)}
+    ${sheetHead("Your waypoints", mapTitle(state.current))}
     ${rows ? `<div class="menu">${rows}</div>
       <button type="button" class="btn btn-outline btn-block list-export" data-action="export-map-waypoints">${ICONS.share} Export these as GPX</button>
       <p class="list-export-note">A GPX file for a backup or another app. Photos stay on this phone.</p>`
-      : `<p class="empty-note">No waypoints on this map yet. Press and hold the map to add one, or tap the orange + to add one where you are.</p>`}`);
+      : `<p class="empty-note">No waypoints on this ${state.current.set ? "map set" : "map"} yet. Press and hold the map to add one, or tap the orange + to add one where you are.</p>`}`);
 }
 
 function openInfo() {
   const m = state.current;
   const [w, s, e, n] = m.bounds;
+  const sheets = sheetsOf(m);
   const rows = [
-    ["Map", m.title],
+    ["Map", mapTitle(m)],
+    m.set && ["Sheet", `${m.set.sheet} of ${m.set.count}`],
+    m.set && ["Sheets on this phone", [`${sheets.length} of ${m.set.count}`,
+      sheets.length > 1 && fmtSize(sheets.reduce((sum, x) => sum + (x.size || 0), 0))].filter(Boolean).join(" · ")],
     m.region && ["Area", m.region],
     ["Made by", m.publisher === "mpmw" ? "MountainPrana Map Works" : "Imported by you"],
     m.version && ["Version", m.version],
     ["File", m.fileName],
-    m.size && ["Size", fmtSize(m.size)],
+    m.size && [m.set ? "This sheet's size" : "Size", fmtSize(m.size)],
     ["Zoom levels", `${m.minZoom} to ${m.maxZoom}`],
     ["Covers", `${fmtCoords(s, w)} to ${fmtCoords(n, e)}`],
     (m.printed || []).length && ["Printed waypoints", `${m.printed.length}, tap one for its details`],
@@ -1613,15 +1868,20 @@ function fmtDeclination(deg) {
   return `${Math.abs(deg).toFixed(1)}° ${deg >= 0 ? "east" : "west"} of true north (NOAA World Magnetic Model 2025)`;
 }
 
+// Removes the map showing, or every sheet of a map set.
 async function removeCurrentMap() {
   const m = state.current;
-  try { await Store.remove("maps", m.id); } catch (err) { console.error(err); }
-  state.maps = state.maps.filter((x) => x.id !== m.id);
+  const gone = sheetsOf(m);
+  for (const x of gone) {
+    try { await Store.remove("maps", x.id); } catch (err) { console.error(err); }
+  }
+  state.maps = state.maps.filter((x) => !gone.includes(x));
   state.current = null;
-  if (map.getLayer("printed")) map.removeLayer("printed");
-  if (map.getSource("printed")) map.removeSource("printed");
+  clearStalePrinted();
+  if (printedLayer) removePrinted(printedLayer);
+  printedLayer = null;
   renderWaypointMarkers();
-  toast(`Removed ${m.title} from this phone`);
+  toast(`Removed ${mapTitle(m)} from this phone`);
   backToMaps();
 }
 
@@ -1668,7 +1928,12 @@ const actions = {
   "welcome-import": () => { Settings.set("welcomed", "1"); go("#maps", true); $("#file-map").click(); },
   "import": () => $("#file-map").click(),
   "hide-install-hint": () => { Settings.set("installHintHidden", "1"); $("#install-hint").hidden = true; },
-  "open-map": (el) => go("#map/" + encodeURIComponent(el.dataset.id)),
+  "open-map": (el) => {
+    const rec = state.maps.find((m) => m.id === el.dataset.id);
+    if (rec) go("#map/" + encodeURIComponent(sheetToOpen(rec).id));
+  },
+  "sheet-prev": () => stepSheet(-1),
+  "sheet-next": () => stepSheet(1),
   "back": backToMaps,
   "app-menu": openAppMenu,
   "close-app-menu": closeAppMenu,
@@ -1750,8 +2015,10 @@ const actions = {
     el.setAttribute("aria-checked", String(state.aligning));
   },
   "map-info": openInfo,
-  "remove-map": () => confirmSheet(`Remove ${state.current.title}?`,
-    "The map file comes off this phone; your waypoints stay. To use the map again, open its file again.",
+  "remove-map": () => confirmSheet(`Remove ${mapTitle(state.current)}?`,
+    state.current.set
+      ? `All ${sheetsOf(state.current).length} of its sheets come off this phone; your waypoints stay. To use the map set again, open its files again.`
+      : "The map file comes off this phone; your waypoints stay. To use the map again, open its file again.",
     "Remove", "confirm-remove-map", "", "more"),
   "confirm-remove-map": removeCurrentMap
 };
@@ -1890,9 +2157,9 @@ for (const page of document.querySelectorAll(".view.page")) {
 }
 
 $("#file-map").addEventListener("change", (e) => {
-  const file = e.target.files[0];
+  const files = [...e.target.files];
   e.target.value = "";            // so the same file can be picked again
-  openMapFile(file);
+  openMapFiles(files);
 });
 
 $("#file-photo").addEventListener("change", async (e) => {
@@ -1991,8 +2258,8 @@ async function start() {
     console.warn("Saving on this phone isn't available:", err);
     state.storageOk = false;
   }
-  const testUrl = new URLSearchParams(location.search).get("map");
-  if (testUrl) return openMapUrl(testUrl);
+  const testUrls = new URLSearchParams(location.search).getAll("map");
+  if (testUrls.length) return openMapUrls(testUrls);
   route();
 }
 
